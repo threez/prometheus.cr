@@ -1,5 +1,5 @@
 name: prometheus
-version: 0.1.2
+version: 0.2.0
 description: Dependency-free Prometheus client for Crystal with runtime/process collectors, OpenMetrics, exposition server and golden signals
 
 authors:
