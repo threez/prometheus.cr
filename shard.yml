@@ -1,0 +1,15 @@
+name: prometheus
+version: 0.1.0
+description: Dependency-free Prometheus client for Crystal with runtime/process collectors, OpenMetrics, exposition server and golden signals
+
+authors:
+  - Vincent Landgraf <vincent@landgrafx.de>
+
+crystal: '>= 1.22.0'
+
+development_dependencies:
+  ameba:
+    github: crystal-ameba/ameba
+    version: ~> 1.7.0
+
+license: MIT

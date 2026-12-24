@@ -1,0 +1,63 @@
+# Recording rules and alerts for the golden signals exported by prometheus/golden.
+# SLO assumed: 99.9 % of requests succeed (error budget 0.1 %). Tune to your service.
+groups:
+  - name: golden-recording
+    rules:
+      - record: service:golden_requests:rate5m
+        expr: sum by (service) (rate(golden_requests_total[5m]))
+      - record: service:golden_error_ratio:rate5m
+        expr: |
+          sum by (service) (rate(golden_errors_total[5m]))
+            / sum by (service) (rate(golden_requests_total[5m]))
+      - record: service:golden_error_ratio:rate30m
+        expr: |
+          sum by (service) (rate(golden_errors_total[30m]))
+            / sum by (service) (rate(golden_requests_total[30m]))
+      - record: service:golden_error_ratio:rate1h
+        expr: |
+          sum by (service) (rate(golden_errors_total[1h]))
+            / sum by (service) (rate(golden_requests_total[1h]))
+      - record: service:golden_error_ratio:rate6h
+        expr: |
+          sum by (service) (rate(golden_errors_total[6h]))
+            / sum by (service) (rate(golden_requests_total[6h]))
+      - record: service:golden_latency_seconds:p99_5m
+        expr: |
+          histogram_quantile(0.99,
+            sum by (service, le) (rate(golden_request_duration_seconds_bucket{outcome="success"}[5m])))
+
+  - name: golden-alerts
+    rules:
+      - alert: ErrorBudgetBurnFast
+        expr: |
+          service:golden_error_ratio:rate5m > (14.4 * 0.001)
+            and service:golden_error_ratio:rate1h > (14.4 * 0.001)
+        for: 2m
+        labels: {severity: page}
+        annotations:
+          summary: "{{ $labels.service }} burns its 30d error budget 14x too fast"
+      - alert: ErrorBudgetBurnSlow
+        expr: |
+          service:golden_error_ratio:rate30m > (6 * 0.001)
+            and service:golden_error_ratio:rate6h > (6 * 0.001)
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: "{{ $labels.service }} burns its 30d error budget 6x too fast"
+      - alert: HighLatency
+        expr: service:golden_latency_seconds:p99_5m > 1
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "{{ $labels.service }} p99 latency above 1s"
+      - alert: ResourceSaturated
+        expr: max by (service, resource) (golden_saturation_ratio) > 0.9
+        for: 10m
+        labels: {severity: ticket}
+        annotations:
+          summary: "{{ $labels.resource }} of {{ $labels.service }} is above 90 % saturation"
+      - alert: MetricsSeriesDropped
+        expr: increase(prometheus_dropped_series_total[10m]) > 0
+        labels: {severity: ticket}
+        annotations:
+          summary: "{{ $labels.metric }} hit its cardinality cap, a label is probably unbounded"
