@@ -8,6 +8,11 @@ authors:
 crystal: '>= 1.22.0'
 
 development_dependencies:
+  kemal:
+    github: kemalcr/kemal
+    version: ~> 1.9.0
+  mux:
+    github: threez/mux.cr
   ameba:
     github: crystal-ameba/ameba
     version: ~> 1.7.0

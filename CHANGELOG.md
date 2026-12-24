@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Golden signals: `Golden::Handler` accepts a route resolver block for frameworks that know the matched route
+- Golden signals: `Golden::Handler.kemal` (`require "prometheus/golden/kemal"`) uses Kemal's matched route template
+- Golden signals: `Service#instrument` and `Golden::RouteHandler` wrap per-route handlers, e.g. for Mux
+- Golden signals: `Service#observe_http` records one HTTP exchange; `Call#route` lets routers set the template late
+
 ## 0.1.2 (2026-12-24)
 
 - Docs: use lists instead of tables in the API doc comments (runtime, process and golden signals)
