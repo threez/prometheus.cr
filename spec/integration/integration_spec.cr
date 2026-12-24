@@ -8,11 +8,11 @@ require "../../src/prometheus/golden"
 require "../../src/prometheus/push"
 require "../../src/prometheus/scraper"
 
-# Integration tests against real servers. Not part of `crystal spec`; run by CI
+# Integration tests against real servers. Each part is skipped unless its variable is set, so a plain `crystal spec` stays offline. CI runs them
 # (see .github/workflows/ci.yml) or manually:
 #
 #   PROMETHEUS_URL=http://localhost:9090 PUSHGATEWAY_URL=http://localhost:9091 \
-#     EXPOSITION_OUT=/tmp/metrics.txt crystal spec spec/integration/integration.cr
+#     EXPOSITION_OUT=/tmp/metrics.txt crystal spec spec/integration/integration_spec.cr
 #
 # Each part is skipped when its environment variable is unset.
 
@@ -45,7 +45,7 @@ end
 
 # Waits until the query returns at least one series.
 def wait_for(base : String, query : String) : Array({Hash(String, String), Float64})
-  eventually { promql(base, query).tap { |result| break nil if result.empty? } }
+  eventually { promql(base, query).tap { |result| break if result.empty? } }
 end
 
 def build_registry(prefix : String) : Prometheus::Registry
@@ -107,7 +107,7 @@ describe "Pushgateway client against a real Pushgateway" do
     gateway.push(registry)
 
     scraped = Prometheus::Scraper.new("#{base}/metrics").scrape
-    family = scraped.find! { |f| f.name == "integ_pg_requests_total" }
+    family = scraped.find! { |candidate| candidate.name == "integ_pg_requests_total" }
     family.samples.size.should eq 2
     family.samples.each do |sample|
       sample.labels.to_h["job"].should eq "integ_job"

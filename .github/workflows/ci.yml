@@ -78,7 +78,7 @@ jobs:
           PROMETHEUS_URL: http://127.0.0.1:9090
           PUSHGATEWAY_URL: http://127.0.0.1:9091
           EXPOSITION_OUT: ${{ runner.temp }}/exposition.txt
-        run: crystal spec spec/integration/integration.cr
+        run: crystal spec spec/integration/integration_spec.cr
       - name: promtool check metrics
         run: |
           docker run -i --rm --entrypoint promtool prom/prometheus:latest check metrics < "${{ runner.temp }}/exposition.txt"
