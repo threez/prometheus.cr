@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2 (2026-12-24)
+
+- Docs: use lists instead of tables in the API doc comments (runtime, process and golden signals)
+
 ## 0.1.1 (2026-12-24)
 
 - CI: integration tests run remote-write and the Pushgateway client against a real Prometheus and Pushgateway, and check the exposition with `promtool check metrics`
