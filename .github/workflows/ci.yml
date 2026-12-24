@@ -51,3 +51,37 @@ jobs:
           crystal: 1.22.2
       - run: sudo apt-get update && sudo apt-get install -y kcov
       - run: make coverage
+
+  integration:
+    name: Integration (Prometheus, Pushgateway, promtool)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v7
+      - uses: crystal-lang/install-crystal@v1
+        with:
+          crystal: 1.22.2
+      - name: Start Prometheus (remote-write receiver) and Pushgateway
+        run: |
+          docker run -d --name prometheus --network host prom/prometheus:latest \
+            --config.file=/etc/prometheus/prometheus.yml \
+            --web.enable-remote-write-receiver --web.listen-address=127.0.0.1:9090
+          docker run -d --name pushgateway --network host prom/pushgateway:latest \
+            --web.listen-address=127.0.0.1:9091
+          for url in http://127.0.0.1:9090/-/ready http://127.0.0.1:9091/-/ready; do
+            for _ in $(seq 1 30); do curl -fsS "$url" >/dev/null && break; sleep 1; done
+            curl -fsS "$url"
+          done
+      - run: shards install
+      - name: Integration specs
+        env:
+          PROMETHEUS_URL: http://127.0.0.1:9090
+          PUSHGATEWAY_URL: http://127.0.0.1:9091
+          EXPOSITION_OUT: ${{ runner.temp }}/exposition.txt
+        run: crystal spec spec/integration/integration_spec.cr
+      - name: promtool check metrics
+        run: |
+          docker run -i --rm --entrypoint promtool prom/prometheus:latest check metrics < "${{ runner.temp }}/exposition.txt"
+      - name: Container logs on failure
+        if: failure()
+        run: docker logs prometheus 2>&1 | tail -50; docker logs pushgateway 2>&1 | tail -20
