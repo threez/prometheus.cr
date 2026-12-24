@@ -10,6 +10,7 @@ coverage:
 	kcov --include-path=$(PWD)/src coverage bin/spec
 	@f=$$(find coverage -name coverage.json | grep -v merged | head -1); \
 	pct=$$(sed -n 's/.*"percent_covered": *"\([0-9.]*\)".*/\1/p' $$f | head -1); \
+	head -c 1500 $$f; grep -o "\"percent_covered\": *\"[0-9.]*\"" $$f | head -30; \
 	echo "report: $$f"; echo "coverage: $$pct%"; \
 	awk -v p="$$pct" -v m="$(COVERAGE_MIN)" 'BEGIN{exit !(p+0 >= m+0)}'
 
