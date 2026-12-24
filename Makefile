@@ -8,8 +8,9 @@ coverage:
 	mkdir -p bin
 	crystal build spec/all_spec.cr -o bin/spec --debug
 	kcov --include-path=$(PWD)/src coverage bin/spec
-	@pct=$$(sed -n 's/.*"percent_covered": *"\([0-9.]*\)".*/\1/p' coverage/bin/coverage.json | head -1); \
-	echo "coverage: $$pct%"; \
+	@f=$$(find coverage -name coverage.json | grep -v merged | head -1); \
+	pct=$$(sed -n 's/.*"percent_covered": *"\([0-9.]*\)".*/\1/p' $$f | head -1); \
+	echo "report: $$f"; echo "coverage: $$pct%"; \
 	awk -v p="$$pct" -v m="$(COVERAGE_MIN)" 'BEGIN{exit !(p+0 >= m+0)}'
 
 bench:
