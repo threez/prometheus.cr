@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-24)
+
+- CI: integration tests run remote-write and the Pushgateway client against a real Prometheus and Pushgateway, and check the exposition with `promtool check metrics`
+- Fix `make coverage` to report the project total instead of the first file
+- Docs: use lists instead of tables in the README and golden signals guide
+
 ## 0.1.0 (2026-12-24)
 
 - Core metric types: Counter, Gauge, Histogram, Summary, Info, StateSet, Untyped

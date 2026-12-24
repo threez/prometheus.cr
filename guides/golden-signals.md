@@ -4,22 +4,24 @@
 are written once and work everywhere. It implements the four golden signals from the Google
 SRE book plus two derived methods.
 
-| Method | Question | Metrics |
-|---|---|---|
-| **Golden signals** | Is the service healthy? | latency, traffic, errors, saturation |
-| **RED** (requests) | Are requests healthy? | rate, errors, duration |
-| **USE** (resources) | Is a resource healthy? | utilization, saturation, errors |
+- **Golden signals**: Is the service healthy? Covers latency, traffic, errors, saturation.
+- **RED** (requests): Are requests healthy? Covers rate, errors, duration.
+- **USE** (resources): Is a resource healthy? Covers utilization, saturation, errors.
 
 ## Metrics
 
-| Signal | Metric | Labels |
-|---|---|---|
-| Latency | `golden_request_duration_seconds` (histogram) | `service`, `route`, `method`, `outcome` = `success`/`error` |
-| Traffic | `golden_requests_total` | `service`, `route`, `method`, `status` (`2xx`.. or `ok`/`error`) |
-| Errors | `golden_errors_total` | `service`, `route`, `method`, `kind` (`exception`, `http_5xx`, `timeout`, ...) |
-| Saturation | `golden_saturation_ratio` | `service`, `resource` (0..1, above 1 means overloaded) |
-| Saturation | `golden_in_flight_requests` | `service` |
-| USE | `golden_resource_utilization_ratio`, `golden_resource_saturation`, `golden_resource_errors_total` | `service`, `resource` |
+- **Latency**: `golden_request_duration_seconds` (histogram)
+  - labels: `service`, `route`, `method`, `outcome` = `success`/`error`
+- **Traffic**: `golden_requests_total`
+  - labels: `service`, `route`, `method`, `status` (`2xx`.. or `ok`/`error`)
+- **Errors**: `golden_errors_total`
+  - labels: `service`, `route`, `method`, `kind` (`exception`, `http_5xx`, `timeout`, ...)
+- **Saturation**: `golden_saturation_ratio`
+  - labels: `service`, `resource` (0..1, above 1 means overloaded)
+- **Saturation**: `golden_in_flight_requests`
+  - labels: `service`
+- **USE**: `golden_resource_utilization_ratio`, `golden_resource_saturation`, `golden_resource_errors_total`
+  - labels: `service`, `resource`
 
 Latency is split by `outcome` because failed requests are often much faster (or slower) than
 successful ones and would distort the percentiles.
