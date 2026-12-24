@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-24)
 
 - Golden signals: `Golden::Handler` accepts a route resolver block for frameworks that know the matched route
 - Golden signals: `Golden::Handler.kemal` (`require "prometheus/golden/kemal"`) uses Kemal's matched route template
