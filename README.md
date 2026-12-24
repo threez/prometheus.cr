@@ -22,15 +22,13 @@ dependencies:
 
 Requires Crystal >= 1.22.0. Only `require "prometheus"` loads the core; optional parts are required separately:
 
-| `require` | Provides |
-|---|---|
-| `prometheus` | metrics, registry, encoders, parser |
-| `prometheus/runtime` | `RuntimeCollector` (GC, fibers, build info) |
-| `prometheus/process` | `ProcessCollector` (`process_*`) |
-| `prometheus/server` | `Server` (listener) and `Server::Handler` |
-| `prometheus/scraper` | `Scraper` |
-| `prometheus/push` | `Push::Pushgateway`, `Push::RemoteWrite` |
-| `prometheus/golden` | golden signals, `Golden::Handler` |
+- `prometheus`: metrics, registry, encoders, parser
+- `prometheus/runtime`: `RuntimeCollector` (GC, fibers, build info)
+- `prometheus/process`: `ProcessCollector` (`process_*`)
+- `prometheus/server`: `Server` (listener) and `Server::Handler`
+- `prometheus/scraper`: `Scraper`
+- `prometheus/push`: `Push::Pushgateway`, `Push::RemoteWrite`
+- `prometheus/golden`: golden signals, `Golden::Handler`
 
 ## Quick start
 
@@ -97,18 +95,16 @@ recorded and are counted in `prometheus_dropped_series_total{metric=...}` so a r
 
 ## Runtime and process metrics
 
-| Metric | Meaning |
-|---|---|
-| `crystal_gc_heap_bytes`, `_free_bytes`, `_unmapped_bytes`, `_bytes_since_gc`, `_non_gc_bytes` | GC heap state |
-| `crystal_gc_allocated_bytes_total` | total bytes allocated |
-| `crystal_gc_collections_total` | number of collections |
-| `crystal_fibers` | live fibers |
-| `crystal_info{version,llvm_version,target,preview_mt}` | build info |
-| `process_cpu_seconds_total`, `process_start_time_seconds` | all platforms |
-| `process_resident_memory_bytes`, `process_virtual_memory_bytes` | Linux |
-| `process_max_resident_memory_bytes` | other Unix (peak RSS via `getrusage`) |
-| `process_open_fds` | Linux, macOS |
-| `process_max_fds` | Unix |
+- `crystal_gc_heap_bytes`, `_free_bytes`, `_unmapped_bytes`, `_bytes_since_gc`, `_non_gc_bytes`: GC heap state
+- `crystal_gc_allocated_bytes_total`: total bytes allocated
+- `crystal_gc_collections_total`: number of collections
+- `crystal_fibers`: live fibers
+- `crystal_info{version,llvm_version,target,preview_mt}`: build info
+- `process_cpu_seconds_total`, `process_start_time_seconds`: all platforms
+- `process_resident_memory_bytes`, `process_virtual_memory_bytes`: Linux
+- `process_max_resident_memory_bytes`: other Unix (peak RSS via `getrusage`)
+- `process_open_fds`: Linux, macOS
+- `process_max_fds`: Unix
 
 Everything is read at scrape time; the collectors cost nothing between scrapes.
 
