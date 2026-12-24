@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-24)
 
 - Core metric types: Counter, Gauge, Histogram, Summary, Info, StateSet, Untyped
 - Registry with duplicate detection and per-metric cardinality cap (`prometheus_dropped_series_total`)
