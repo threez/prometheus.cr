@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+- Core metric types: Counter, Gauge, Histogram, Summary, Info, StateSet, Untyped
+- Registry with duplicate detection and per-metric cardinality cap (`prometheus_dropped_series_total`)
+- Text format 0.0.4 and OpenMetrics 1.0 encoders
+- Runtime (GC, fibers, build info) and process collectors (Linux, macOS, FreeBSD)
+- Exposition server and `HTTP::Handler` with auth, TLS, gzip, content negotiation and concurrency cap
+- Text/OpenMetrics parser and HTTP scraper
+- Pushgateway and remote-write 1.0 clients (own protobuf and snappy implementation)
+- Golden signals (latency, traffic, errors, saturation) with RED and USE helpers, route-safe HTTP handler
+- Guides for golden signals, security hardening and alert rules
