@@ -5,17 +5,15 @@ module Prometheus
   # build information. Everything is read at scrape time; there is no cost on
   # the hot path.
   #
-  # | Metric | Type | Source |
-  # |---|---|---|
-  # | `crystal_gc_heap_bytes` | gauge | `GC.stats.heap_size` |
-  # | `crystal_gc_free_bytes` | gauge | `GC.stats.free_bytes` |
-  # | `crystal_gc_unmapped_bytes` | gauge | `GC.stats.unmapped_bytes` |
-  # | `crystal_gc_bytes_since_gc` | gauge | `GC.stats.bytes_since_gc` |
-  # | `crystal_gc_non_gc_bytes` | gauge | `GC.prof_stats.non_gc_bytes` |
-  # | `crystal_gc_allocated_bytes_total` | counter | `GC.stats.total_bytes` |
-  # | `crystal_gc_collections_total` | counter | `GC.prof_stats.gc_no` |
-  # | `crystal_fibers` | gauge | number of fibers (`Fiber.each`) |
-  # | `crystal_info` | info | version, LLVM version, target triple, `-Dpreview_mt` |
+  # - `crystal_gc_heap_bytes` (gauge, from `GC.stats.heap_size`)
+  # - `crystal_gc_free_bytes` (gauge, from `GC.stats.free_bytes`)
+  # - `crystal_gc_unmapped_bytes` (gauge, from `GC.stats.unmapped_bytes`)
+  # - `crystal_gc_bytes_since_gc` (gauge, from `GC.stats.bytes_since_gc`)
+  # - `crystal_gc_non_gc_bytes` (gauge, from `GC.prof_stats.non_gc_bytes`)
+  # - `crystal_gc_allocated_bytes_total` (counter, from `GC.stats.total_bytes`)
+  # - `crystal_gc_collections_total` (counter, from `GC.prof_stats.gc_no`)
+  # - `crystal_fibers` (gauge, live fibers counted with `Fiber.each`)
+  # - `crystal_info` (info with version, LLVM version, target triple and `-Dpreview_mt`)
   #
   # ```
   # registry = Prometheus::Registry.new

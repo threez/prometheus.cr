@@ -4,14 +4,12 @@ module Prometheus
   # Standard `process_*` metrics, named like those of the official client
   # libraries so existing dashboards keep working.
   #
-  # | Metric | Platforms |
-  # |---|---|
-  # | `process_cpu_seconds_total` | all (`Process.times`) |
-  # | `process_start_time_seconds` | all (exact on Linux, library load time elsewhere) |
-  # | `process_resident_memory_bytes`, `process_virtual_memory_bytes` | Linux (`/proc/self/status`) |
-  # | `process_max_resident_memory_bytes` | other Unix (`getrusage`, peak RSS) |
-  # | `process_open_fds` | Linux, macOS |
-  # | `process_max_fds` | Unix (`getrlimit`) |
+  # - `process_cpu_seconds_total`: all (`Process.times`)
+  # - `process_start_time_seconds`: all (exact on Linux, library load time elsewhere)
+  # - `process_resident_memory_bytes`, `process_virtual_memory_bytes`: Linux (`/proc/self/status`)
+  # - `process_max_resident_memory_bytes`: other Unix (`getrusage`, peak RSS)
+  # - `process_open_fds`: Linux, macOS
+  # - `process_max_fds`: Unix (`getrlimit`)
   class ProcessCollector
     include Collector
 
