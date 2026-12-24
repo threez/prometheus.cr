@@ -9,8 +9,7 @@ coverage:
 	crystal build spec/all_spec.cr -o bin/spec --debug
 	kcov --include-path=$(PWD)/src coverage bin/spec
 	@f=$$(find coverage -name coverage.json | grep -v merged | head -1); \
-	pct=$$(sed -n 's/.*"percent_covered": *"\([0-9.]*\)".*/\1/p' $$f | head -1); \
-	head -c 1500 $$f; grep -o "\"percent_covered\": *\"[0-9.]*\"" $$f | head -30; \
+	pct=$$(grep '"file":' $$f | sed 's/.*"covered_lines": *"\([0-9]*\)".*"total_lines": *"\([0-9]*\)".*/\1 \2/' | awk '{c+=$$1; t+=$$2} END{printf "%.2f", t ? 100*c/t : 0}'); \
 	echo "report: $$f"; echo "coverage: $$pct%"; \
 	awk -v p="$$pct" -v m="$(COVERAGE_MIN)" 'BEGIN{exit !(p+0 >= m+0)}'
 
