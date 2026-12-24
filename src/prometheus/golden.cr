@@ -6,13 +6,11 @@ module Prometheus
   # traffic, errors, saturation) with fixed metric names and labels, so every
   # service looks the same on dashboards and in alerts. See `docs/golden-signals.md`.
   #
-  # | Signal | Metric |
-  # |---|---|
-  # | Latency | `golden_request_duration_seconds{service,route,method,outcome}` (histogram) |
-  # | Traffic | `golden_requests_total{service,route,method,status}` |
-  # | Errors | `golden_errors_total{service,route,method,kind}` |
-  # | Saturation | `golden_saturation_ratio{service,resource}` and `golden_in_flight_requests{service}` |
-  # | USE (resources) | `golden_resource_utilization_ratio`, `golden_resource_saturation`, `golden_resource_errors_total` |
+  # - Latency: `golden_request_duration_seconds{service,route,method,outcome}` (histogram)
+  # - Traffic: `golden_requests_total{service,route,method,status}`
+  # - Errors: `golden_errors_total{service,route,method,kind}`
+  # - Saturation: `golden_saturation_ratio{service,resource}` and `golden_in_flight_requests{service}`
+  # - USE (resources): `golden_resource_utilization_ratio`, `golden_resource_saturation`, `golden_resource_errors_total`
   #
   # The request metrics are also the **RED** method (rate, errors, duration);
   # `Service#resource` provides the **USE** method (utilization, saturation,
