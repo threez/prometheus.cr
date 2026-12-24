@@ -28,7 +28,8 @@ Requires Crystal >= 1.22.0. Only `require "prometheus"` loads the core; optional
 - `prometheus/server`: `Server` (listener) and `Server::Handler`
 - `prometheus/scraper`: `Scraper`
 - `prometheus/push`: `Push::Pushgateway`, `Push::RemoteWrite`
-- `prometheus/golden`: golden signals, `Golden::Handler`
+- `prometheus/golden`: golden signals, `Golden::Handler` (plain `HTTP::Server`, Mux via `Service#instrument`)
+- `prometheus/golden/kemal`: `Golden::Handler.kemal` middleware for Kemal
 
 ## Quick start
 
@@ -171,7 +172,8 @@ service.saturation("worker_pool") { busy.to_f / pool_size }
 ```
 
 Fixed names and labels for latency, traffic, errors and saturation, plus RED and USE helpers and
-ready-made alert rules. See [guides/golden-signals.md](guides/golden-signals.md).
+ready-made alert rules. Middleware is available for plain `HTTP::Server`, Kemal and Mux, or any
+framework that exposes its matched route. See [guides/golden-signals.md](guides/golden-signals.md).
 
 ## Development
 

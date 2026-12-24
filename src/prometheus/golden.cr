@@ -108,6 +108,10 @@ module Prometheus
     class Call
       property status : String = "ok"
       property error_kind : String?
+
+      # Route template learned while handling the request (set by routers that
+      # only resolve it after dispatching). Overrides the route given to `observe`.
+      property route : String?
     end
 
     # USE method helper for one resource (connection pool, queue, disk, ...).
@@ -164,6 +168,48 @@ module Prometheus
         end
       end
 
+      # Observes one HTTP exchange: like `observe`, but takes the method from
+      # the request (unknown methods become `other`) and derives the status
+      # class from the response. The block runs the actual handler; it may set
+      # `call.route` once the route template is known. A missing route
+      # becomes `other`, never the raw path.
+      def observe_http(context : HTTP::Server::Context, route : String? = nil, & : Call -> Nil) : Nil
+        method = request_method(context.request)
+        observe(route || Handler::OTHER, method) do |call|
+          yield call
+          code = context.response.status_code
+          call.status = "#{code // 100}xx"
+          call.error_kind = "http_5xx" if code >= 500
+        end
+      end
+
+      # Wraps `handler` so every request is recorded under the fixed `route`
+      # template. For routers that hide the matched pattern, e.g. `Mux::Router`:
+      #
+      # ```
+      # router.get("/users/:id", service.instrument("/users/:id", users_handler))
+      # ```
+      def instrument(route : String, handler : HTTP::Handler) : HTTP::Handler
+        RouteHandler.new(self, route, handler)
+      end
+
+      # Block form of `instrument`; returns a proc usable wherever a
+      # `HTTP::Handler::HandlerProc` is accepted:
+      #
+      # ```
+      # router.get("/users/:id", &service.instrument("/users/:id") { |context| show(context) })
+      # ```
+      def instrument(route : String, &block : HTTP::Server::Context -> _) : HTTP::Handler::HandlerProc
+        ->(context : HTTP::Server::Context) do
+          observe_http(context, route) { |_| block.call(context) }
+          nil
+        end
+      end
+
+      protected def request_method(request : HTTP::Request) : String
+        HTTP_METHODS.includes?(request.method) ? request.method : Handler::OTHER
+      end
+
       # Records an error without a request, e.g. from a background job.
       def error(route : String, kind : String, method : String = "") : Nil
         @metrics.errors.labels(@name, route, method, kind).inc
@@ -186,6 +232,7 @@ module Prometheus
 
       private def record(route : String, method : String, call : Call, seconds : Float64) : Nil
         error_kind = call.error_kind
+        route = call.route || route
         @metrics.requests.labels(@name, route, method, call.status).inc
         @metrics.duration.labels(@name, route, method, error_kind ? "error" : "success").observe(seconds)
         @metrics.errors.labels(@name, route, method, error_kind).inc if error_kind
@@ -205,10 +252,29 @@ module Prometheus
     #   app,
     # ])
     # ```
+    #
+    # Frameworks that already know the matched route template can supply it
+    # with a resolver block instead of a list. The block runs after the request
+    # was handled (also when it raised), so routers have populated the context;
+    # return `nil` for "not found". For Kemal use `require "prometheus/golden/kemal"`
+    # and `Handler.kemal(service)`:
+    #
+    # ```
+    # add_handler Prometheus::Golden::Handler.new(service) { |context| context.route_found? ? context.route.path : nil }
+    # ```
+    #
+    # Only return bounded values (registered templates), never the request path.
     class Handler
       include HTTP::Handler
 
       OTHER = "other"
+
+      @resolver : Proc(HTTP::Server::Context, String?)?
+
+      def initialize(@service : Service, &@resolver : HTTP::Server::Context -> String?)
+        @exact = {} of String => String
+        @templates = [] of {Array(String), String}
+      end
 
       def initialize(@service : Service, routes : Array(String))
         @exact = {} of String => String
@@ -239,14 +305,36 @@ module Prometheus
       end
 
       def call(context : HTTP::Server::Context) : Nil
-        request = context.request
-        method = HTTP_METHODS.includes?(request.method) ? request.method : OTHER
-        @service.observe(route_for(request.path), method) do |call|
-          call_next(context)
-          code = context.response.status_code
-          call.status = "#{code // 100}xx"
-          call.error_kind = "http_5xx" if code >= 500
+        resolver = @resolver
+        if resolver
+          @service.observe_http(context) do |call|
+            call_next(context)
+          ensure
+            call.route = resolve(resolver, context)
+          end
+        else
+          @service.observe_http(context, route_for(context.request.path)) { |_| call_next(context) }
         end
+      end
+
+      # A faulty resolver must never break request handling.
+      private def resolve(resolver : Proc(HTTP::Server::Context, String?), context : HTTP::Server::Context) : String
+        resolver.call(context) || OTHER
+      rescue
+        OTHER
+      end
+    end
+
+    # Records every request passing through `handler` under one fixed route
+    # template. Built by `Service#instrument`.
+    class RouteHandler
+      include HTTP::Handler
+
+      def initialize(@service : Service, @route : String, @handler : HTTP::Handler)
+      end
+
+      def call(context : HTTP::Server::Context) : Nil
+        @service.observe_http(context, @route) { |_| @handler.call(context) }
       end
     end
   end
