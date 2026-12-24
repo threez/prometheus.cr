@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Examples for Kemal and Mux (`examples/kemal.cr`, `examples/mux.cr`); CI compiles all examples
+
 ## 0.2.0 (2026-12-24)
 
 - Golden signals: `Golden::Handler` accepts a route resolver block for frameworks that know the matched route

@@ -90,6 +90,8 @@ server = HTTP::Server.new([router])
 handler = Prometheus::Golden::Handler.new(service) { |context| MyRouter.matched_template(context) } # your router API
 ```
 
+Runnable versions: [examples/mux.cr](../examples/mux.cr) and [examples/kemal.cr](../examples/kemal.cr).
+
 The `prometheus/golden/kemal` file is the only one that requires Kemal. The core shard has no
 runtime dependencies, and `prometheus/golden` does not load Kemal or Mux.
 

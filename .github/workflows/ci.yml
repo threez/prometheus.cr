@@ -23,6 +23,8 @@ jobs:
         run: lib/ameba/bin/ameba
       - name: Compile check
         run: crystal build src/prometheus.cr -o /tmp/prometheus_check --no-codegen
+      - name: Compile examples
+        run: for example in examples/*.cr; do crystal build "$example" --no-codegen; done
 
   test:
     name: Test
