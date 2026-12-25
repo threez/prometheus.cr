@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (2026-12-25)
+
+- Constant labels: `Registry.new(const_labels)` for every series, `const_labels:` per metric
+- OpenMetrics units: `unit:` on metrics (`# UNIT`, name suffix validated), read by the parser
+- OpenMetrics `_created` series for counters, histograms and summaries; the parser keeps them in `MetricFamily#created`
+- Custom collectors: `Registry#collect` with `Const::Sink`, `Const.gauge`/`counter`/`untyped`, `FuncCollector`
+- Integration: Prometheus scrapes our exposition server in text and OpenMetrics and ingests every metric type and the unit
+
 ## Unreleased
 
 - Examples for Kemal and Mux (`examples/kemal.cr`, `examples/mux.cr`); CI compiles all examples

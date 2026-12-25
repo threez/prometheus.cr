@@ -5,6 +5,7 @@ require "../../src/prometheus"
 require "../../src/prometheus/runtime"
 require "../../src/prometheus/process"
 require "../../src/prometheus/golden"
+require "../../src/prometheus/server"
 require "../../src/prometheus/push"
 require "../../src/prometheus/scraper"
 
@@ -139,5 +140,40 @@ describe "exposition output" do
     families = registry.gather
     File.write(path, Prometheus::Encoder::Text.encode(families))
     Prometheus::Parser.new.parse(File.read(path)).map(&.name).sort!.should eq families.map(&.name).sort!
+  end
+end
+
+describe "Prometheus scraping our exposition server" do
+  next unless base = PROMETHEUS_URL
+  next unless port = ENV["SCRAPE_PORT"]?.try(&.to_i)
+
+  registry = Prometheus::Registry.new({"env" => "ci"})
+  registry.gauge("integ_scrape_temperature_celsius", "Temperature.", unit: "celsius").set(21.5)
+  registry.counter("integ_scrape_requests", "Requests.", ["code"]).labels("200").inc(3)
+  registry.histogram("integ_scrape_latency_seconds", "Latency.", buckets: [0.1, 1.0], unit: "seconds").observe(0.3)
+  registry.summary("integ_scrape_size_bytes", "Size.", unit: "bytes").observe(10.0)
+  registry.collect("integ_scrape_queue_depth") { |sink| sink.gauge("integ_scrape_queue_depth", "Queue depth.", 7) }
+  server = Prometheus::Server.new(registry, port: port)
+  spawn { server.listen }
+
+  {"ours_openmetrics", "ours_text"}.each do |job|
+    it "accepts the #{job} scrape and ingests every metric type" do
+      eventually { promql(base, %(up{job="#{job}"})).find { |(_, value)| value == 1.0 } }
+
+      wait_for(base, %(integ_scrape_temperature_celsius{job="#{job}",env="ci"})).first[1].should eq 21.5
+      wait_for(base, %(integ_scrape_requests_total{job="#{job}",code="200",env="ci"})).first[1].should eq 3.0
+      wait_for(base, %(integ_scrape_latency_seconds_count{job="#{job}",env="ci"})).first[1].should eq 1.0
+      wait_for(base, %(integ_scrape_size_bytes_count{job="#{job}",env="ci"})).first[1].should eq 1.0
+      wait_for(base, %(integ_scrape_queue_depth{job="#{job}",env="ci"})).first[1].should eq 7.0
+    end
+  end
+
+  it "passes the unit to Prometheus metadata for OpenMetrics scrapes" do
+    metadata = eventually do
+      response = HTTP::Client.get("#{base}/api/v1/metadata?metric=integ_scrape_temperature_celsius")
+      entries = JSON.parse(response.body)["data"]["integ_scrape_temperature_celsius"]?.try(&.as_a)
+      entries.try(&.find { |entry| entry["unit"]?.try(&.as_s) == "celsius" })
+    end
+    metadata["type"].as_s.should eq "gauge"
   end
 end

@@ -5,12 +5,19 @@ module Prometheus
   # exists for convenience.
   class Registry
     @@default : Registry?
+    @const_pairs : LabelPairs
 
     def self.default : Registry
       @@default ||= new
     end
 
-    def initialize
+    # Labels added to every series gathered from this registry (e.g. `{"env" => "prod"}`).
+    # A series that already has a label of the same name keeps its own value.
+    getter const_labels : Hash(String, String)
+
+    def initialize(const_labels : Hash(String, String) = {} of String => String)
+      @const_labels = const_labels.dup
+      @const_pairs = Names.validate_const_labels!(@const_labels)
       @collectors = [] of Collector
       @names = Set(String).new
       @mutex = Mutex.new
@@ -37,27 +44,32 @@ module Prometheus
       end
     end
 
-    def counter(name : String, help : String, labels : Array(String) = [] of String, max_series : Int32 = Metric::DEFAULT_MAX_SERIES) : Counter
-      register Counter.new(name, help, labels, max_series)
+    def counter(name : String, help : String, labels : Array(String) = [] of String, max_series : Int32 = Metric::DEFAULT_MAX_SERIES,
+                *, unit : String? = nil, const_labels : Hash(String, String) = {} of String => String) : Counter
+      register Counter.new(name, help, labels, max_series, unit: unit, const_labels: const_labels)
     end
 
-    def gauge(name : String, help : String, labels : Array(String) = [] of String, max_series : Int32 = Metric::DEFAULT_MAX_SERIES) : Gauge
-      register Gauge.new(name, help, labels, max_series)
+    def gauge(name : String, help : String, labels : Array(String) = [] of String, max_series : Int32 = Metric::DEFAULT_MAX_SERIES,
+              *, unit : String? = nil, const_labels : Hash(String, String) = {} of String => String) : Gauge
+      register Gauge.new(name, help, labels, max_series, unit: unit, const_labels: const_labels)
     end
 
-    def untyped(name : String, help : String, labels : Array(String) = [] of String, max_series : Int32 = Metric::DEFAULT_MAX_SERIES) : Untyped
-      register Untyped.new(name, help, labels, max_series)
+    def untyped(name : String, help : String, labels : Array(String) = [] of String, max_series : Int32 = Metric::DEFAULT_MAX_SERIES,
+                *, unit : String? = nil, const_labels : Hash(String, String) = {} of String => String) : Untyped
+      register Untyped.new(name, help, labels, max_series, unit: unit, const_labels: const_labels)
     end
 
     def histogram(name : String, help : String, labels : Array(String) = [] of String,
-                  buckets : Array(Float64) = Histogram::DEFAULT_BUCKETS, max_series : Int32 = Metric::DEFAULT_MAX_SERIES) : Histogram
-      register Histogram.new(name, help, labels, buckets, max_series)
+                  buckets : Array(Float64) = Histogram::DEFAULT_BUCKETS, max_series : Int32 = Metric::DEFAULT_MAX_SERIES,
+                  *, unit : String? = nil, const_labels : Hash(String, String) = {} of String => String) : Histogram
+      register Histogram.new(name, help, labels, buckets, max_series, unit: unit, const_labels: const_labels)
     end
 
     def summary(name : String, help : String, labels : Array(String) = [] of String,
                 quantiles : Array(Float64) = Summary::DEFAULT_QUANTILES, window : Int32 = Summary::DEFAULT_WINDOW,
-                max_series : Int32 = Metric::DEFAULT_MAX_SERIES) : Summary
-      register Summary.new(name, help, labels, quantiles, window, max_series)
+                max_series : Int32 = Metric::DEFAULT_MAX_SERIES,
+                *, unit : String? = nil, const_labels : Hash(String, String) = {} of String => String) : Summary
+      register Summary.new(name, help, labels, quantiles, window, max_series, unit: unit, const_labels: const_labels)
     end
 
     def info(name : String, help : String, labels : Hash(String, String) = {} of String => String) : Info
@@ -66,6 +78,12 @@ module Prometheus
 
     def state_set(name : String, help : String, states : Array(String)) : StateSet
       register StateSet.new(name, help, states)
+    end
+
+    # Registers a collector backed by a block that is evaluated at scrape time.
+    # `names` are the families the block may emit (see `Const::Sink`).
+    def collect(*names : String, &block : Const::Sink ->) : FuncCollector
+      register FuncCollector.new(names.to_a, &block)
     end
 
     # Collects all families, sorted by name. If any metric refused series
@@ -86,7 +104,22 @@ module Prometheus
         dropped.each { |name, count| family.add("prometheus_dropped_series_total", count.to_f64, [{"metric", name}]) }
         families << family
       end
+      families = families.map { |gathered| with_const_labels(gathered) } unless @const_pairs.empty?
       families.sort_by!(&.name)
+    end
+
+    # Returns a copy of `family` with the registry's constant labels appended.
+    # A copy, because custom collectors may hand out cached families.
+    private def with_const_labels(family : MetricFamily) : MetricFamily
+      copy = MetricFamily.new(family.name, family.help, family.type, unit: family.unit)
+      family.samples.each { |sample| copy.samples << labelled(sample) }
+      family.created.each { |sample| copy.created << labelled(sample) }
+      copy
+    end
+
+    private def labelled(sample : Sample) : Sample
+      extra = @const_pairs.reject { |name, _| sample.labels.any? { |label, _| label == name } }
+      Sample.new(sample.name, sample.value, sample.labels + extra, sample.timestamp)
     end
   end
 

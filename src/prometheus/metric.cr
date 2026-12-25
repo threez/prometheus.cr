@@ -16,20 +16,29 @@ module Prometheus
     # Upper bound of distinct label combinations. Further combinations are
     # not recorded (see `#dropped_series`) instead of growing without limit.
     getter max_series : Int32
+    # OpenMetrics unit; the family name must end in `_<unit>`.
+    getter unit : String?
+    # Labels with a fixed value attached to every series of this metric.
+    getter const_labels : Hash(String, String)
 
     @children = {} of Array(String) => C
     @mutex = Mutex.new
     @dropped = Atomic(Int64).new(0)
     @overflow : C?
     @default : C?
+    @const_pairs : LabelPairs
 
-    def initialize(name : String, @help : String, label_names : Array(String) = [] of String, @max_series : Int32 = DEFAULT_MAX_SERIES)
+    def initialize(name : String, @help : String, label_names : Array(String) = [] of String, @max_series : Int32 = DEFAULT_MAX_SERIES,
+                   *, @unit : String? = nil, const_labels : Hash(String, String) = {} of String => String)
       @name = Names.validate_metric_name!(normalize_name(name))
       @label_names = label_names.map { |label| Names.validate_label_name!(label) }
       raise InvalidNameError.new("duplicate label names in #{@label_names}") if @label_names.uniq.size != @label_names.size
       reserved_label_names.each do |reserved|
         raise InvalidNameError.new("label name #{reserved.inspect} is reserved for #{self.class}") if @label_names.includes?(reserved)
       end
+      @const_labels = const_labels.dup
+      @const_pairs = Names.validate_const_labels!(@const_labels, @label_names + reserved_label_names)
+      @unit.try { |unit| Names.validate_unit!(unit, unit_base_name) }
       ensure_default
     end
 
@@ -85,10 +94,10 @@ module Prometheus
     end
 
     def collect : Array(MetricFamily)
-      family = MetricFamily.new(@name, @help, metric_type)
+      family = MetricFamily.new(@name, @help, metric_type, unit: @unit)
       entries = @mutex.synchronize { @children.to_a }
       entries.each do |values, child|
-        collect_child(family, @label_names.zip(values), child)
+        collect_child(family, @label_names.zip(values) + @const_pairs, child)
       end
       [family]
     end
@@ -106,6 +115,11 @@ module Prometheus
     private def ensure_default_unlocked : C?
       return unless @label_names.empty?
       @default ||= (@children[[] of String]? || (@children[[] of String] = new_child))
+    end
+
+    # Name the unit suffix is checked against (families like counters drop `_total`).
+    protected def unit_base_name : String
+      @name
     end
 
     # Hook to adjust the name (e.g. append `_total`) before validation.

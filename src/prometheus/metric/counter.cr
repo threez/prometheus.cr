@@ -1,5 +1,7 @@
 module Prometheus
   class CounterChild
+    # Creation time in seconds since the epoch (OpenMetrics `_created`).
+    getter created : Float64 = Time.utc.to_unix_f
     @ints = AtomicCount.new
     @floats = AtomicFloat.new
 
@@ -39,6 +41,10 @@ module Prometheus
       default.value
     end
 
+    protected def unit_base_name : String
+      @name.rchop("_total")
+    end
+
     protected def normalize_name(name : String) : String
       name.ends_with?("_total") ? name : "#{name}_total"
     end
@@ -53,6 +59,7 @@ module Prometheus
 
     protected def collect_child(family : MetricFamily, labels : LabelPairs, child : Child) : Nil
       family.add(@name, child.value, labels)
+      family.add_created("#{@name.rchop("_total")}_created", child.created, labels)
     end
   end
 end

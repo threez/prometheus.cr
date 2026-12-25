@@ -66,7 +66,8 @@ jobs:
           crystal: 1.22.2
       - name: Start Prometheus (remote-write receiver) and Pushgateway
         run: |
-          docker run -d --name prometheus --network host prom/prometheus:latest \
+          docker run -d --name prometheus --network host \
+            -v "$GITHUB_WORKSPACE/spec/integration/prometheus.yml:/etc/prometheus/prometheus.yml:ro" prom/prometheus:latest \
             --config.file=/etc/prometheus/prometheus.yml \
             --web.enable-remote-write-receiver --web.listen-address=127.0.0.1:9090
           docker run -d --name pushgateway --network host prom/pushgateway:latest \
@@ -80,6 +81,7 @@ jobs:
         env:
           PROMETHEUS_URL: http://127.0.0.1:9090
           PUSHGATEWAY_URL: http://127.0.0.1:9091
+          SCRAPE_PORT: "9464"
           EXPOSITION_OUT: ${{ runner.temp }}/exposition.txt
         run: crystal spec spec/integration/integration_spec.cr
       - name: promtool check metrics

@@ -1,6 +1,8 @@
 module Prometheus
   class HistogramChild
     getter buckets : Array(Float64)
+    # Creation time in seconds since the epoch (OpenMetrics `_created`).
+    getter created : Float64 = Time.utc.to_unix_f
 
     def initialize(@buckets : Array(Float64))
       @counts = Array(AtomicCount).new(@buckets.size + 1) { AtomicCount.new }
@@ -65,7 +67,8 @@ module Prometheus
     getter buckets : Array(Float64)
 
     def initialize(name : String, help : String, label_names : Array(String) = [] of String,
-                   buckets : Array(Float64) = DEFAULT_BUCKETS, max_series : Int32 = DEFAULT_MAX_SERIES)
+                   buckets : Array(Float64) = DEFAULT_BUCKETS, max_series : Int32 = DEFAULT_MAX_SERIES,
+                   *, unit : String? = nil, const_labels : Hash(String, String) = {} of String => String)
       bounds = buckets.dup
       bounds.pop if bounds.last? == Float64::INFINITY
       raise ArgumentError.new("histogram needs at least one bucket") if bounds.empty?
@@ -74,7 +77,7 @@ module Prometheus
         raise ArgumentError.new("bucket bounds must be strictly increasing") if i > 0 && b <= bounds[i - 1]
       end
       @buckets = bounds
-      super(name, help, label_names, max_series)
+      super(name, help, label_names, max_series, unit: unit, const_labels: const_labels)
     end
 
     def observe(value : Number) : Nil
@@ -106,6 +109,7 @@ module Prometheus
       family.add("#{@name}_bucket", total, labels + [{"le", "+Inf"}])
       family.add("#{@name}_sum", child.sum, labels)
       family.add("#{@name}_count", total, labels)
+      family.add_created("#{@name}_created", child.created, labels)
     end
   end
 end

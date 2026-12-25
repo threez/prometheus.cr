@@ -47,7 +47,7 @@ end
 
 describe Prometheus::Encoder::OpenMetrics do
   it "encodes OpenMetrics with native types and EOF" do
-    Prometheus::Encoder::OpenMetrics.encode(families).should eq <<-'TEXT'
+    Prometheus::Encoder::OpenMetrics.encode(families.tap(&.each(&.created.clear))).should eq <<-'TEXT'
       # TYPE build info
       # HELP build Build
       build_info{v="1"} 1

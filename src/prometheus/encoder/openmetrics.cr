@@ -28,12 +28,16 @@ module Prometheus
       protected def self.write_family(family : MetricFamily, io : IO) : Nil
         name = family_name(family)
         io << "# TYPE " << name << ' ' << family.type.openmetrics_name << '\n'
+        if unit = family.unit
+          io << "# UNIT " << name << ' ' << unit << '\n'
+        end
         unless family.help.empty?
           io << "# HELP " << name << ' '
           Names.write_help(io, family.help)
           io << '\n'
         end
         family.samples.each { |sample| Text.write_sample(sample, io, timestamp_seconds: true) }
+        family.created.each { |sample| Text.write_sample(sample, io, timestamp_seconds: true) }
       end
     end
   end
