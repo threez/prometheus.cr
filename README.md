@@ -94,6 +94,38 @@ refuses new label combinations beyond `max_series` (default 10 000). Refused ser
 recorded and are counted in `prometheus_dropped_series_total{metric=...}` so a runaway label
 (user ids, raw URLs) can not exhaust memory. **Never put unbounded values into labels.**
 
+### Constant labels, units and `_created`
+
+```crystal
+# Added to every series gathered from this registry (a series keeps its own value on collision)
+registry = Prometheus::Registry.new({"env" => "prod", "region" => "eu"})
+
+# Per-metric constant labels, and an OpenMetrics unit; the name must end in the unit
+latency = registry.histogram("http_request_duration_seconds", "Latency",
+  const_labels: {"service" => "api"}, unit: "seconds")
+```
+
+- The unit is written as `# UNIT` in OpenMetrics and ignored by the text format.
+- OpenMetrics output also carries `<name>_created` for counters, histograms and summaries, so
+  Prometheus can detect resets precisely. The text format never includes it.
+- The parser keeps both: `MetricFamily#unit` and `MetricFamily#created`.
+
+### Metrics computed at scrape time
+
+Use `registry.collect` for values you do not keep in a metric object, such as a queue length or a
+counter owned by another library. Declare the family names up front; emitting an undeclared name
+raises, and duplicates are detected as for any other metric.
+
+```crystal
+registry.collect("app_queue_depth", "app_jobs_done_total") do |sink|
+  sink.gauge("app_queue_depth", "Jobs waiting.", queue.size)
+  sink.counter("app_jobs_done_total", "Jobs done.", done.get, {"queue" => "default"})
+end
+```
+
+`Prometheus::Const.gauge`/`counter`/`untyped` build single-sample families for custom
+`Collector` implementations.
+
 ## Runtime and process metrics
 
 - `crystal_gc_heap_bytes`, `_free_bytes`, `_unmapped_bytes`, `_bytes_since_gc`, `_non_gc_bytes`: GC heap state

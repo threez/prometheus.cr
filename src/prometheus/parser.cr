@@ -18,8 +18,9 @@ module Prometheus
   # families = Prometheus::Parser.new.parse(text)
   # ```
   #
-  # Notes: `_created` series and OpenMetrics exemplars are dropped; in
-  # OpenMetrics mode timestamps (seconds) are converted to milliseconds.
+  # Notes: `_created` series land in `MetricFamily#created`, `# UNIT` in
+  # `MetricFamily#unit`; OpenMetrics exemplars are dropped; in OpenMetrics mode
+  # timestamps (seconds) are converted to milliseconds.
   class Parser
     DEFAULT_MAX_LINE_BYTES = 1 << 20
     DEFAULT_MAX_SERIES     = 1_000_000
@@ -61,6 +62,7 @@ module Prometheus
       getter families = {} of String => MetricFamily
       getter aliases = {} of String => String
       getter pending_help = {} of String => String
+      getter pending_unit = {} of String => String
       property current : MetricFamily?
       property series = 0
       property? eof = false
@@ -86,6 +88,13 @@ module Prometheus
         if family = state.families[state.aliases[name]? || name]?
           family.help = state.pending_help[name]
         end
+      elsif rest = line.lchop?("# UNIT ")
+        name, unit = split_word(rest)
+        unit = unit.strip
+        state.pending_unit[name] = unit
+        if family = state.families[state.aliases[name]? || name]?
+          family.unit = unit unless unit.empty?
+        end
       elsif rest = line.lchop?("# TYPE ")
         name, type_name = split_word(rest)
         type = TYPES[type_name.strip]? || raise ParseError.new("unknown metric type #{type_name.inspect}", lineno)
@@ -101,7 +110,7 @@ module Prometheus
              else                name
              end
       raise ParseError.new("second TYPE line for #{name}", lineno) if state.families.has_key?(full)
-      family = MetricFamily.new(full, state.pending_help[name]? || "", type)
+      family = MetricFamily.new(full, state.pending_help[name]? || "", type, unit: state.pending_unit[name]?.try { |unit| unit.empty? ? nil : unit })
       state.families[full] = family
       state.aliases[name] = full
       state.current = family
@@ -128,15 +137,19 @@ module Prometheus
       unless scanner.eof? || (@openmetrics && scanner.peek == '#'.ord)
         raise ParseError.new("unexpected trailing content", lineno)
       end
-      return if name.ends_with?("_created") && created_series?(name, state)
+      if name.ends_with?("_created") && (owner = created_owner(name, state))
+        owner.created << Sample.new(name, value, labels, timestamp)
+        return
+      end
       state.series += 1
       raise ParseError.new("more than #{@max_series} series", lineno) if state.series > @max_series
       family_for(name, state).add(name, value, labels, timestamp)
     end
 
-    private def created_series?(name : String, state : State) : Bool
+    # The counter, histogram or summary family a `_created` series belongs to.
+    private def created_owner(name : String, state : State) : MetricFamily?
       base = name.rchop("_created")
-      state.families.each_value.any? do |family|
+      state.families.each_value.find do |family|
         (family.type.counter? && family.name == "#{base}_total") ||
           ((family.type.histogram? || family.type.summary?) && family.name == base)
       end

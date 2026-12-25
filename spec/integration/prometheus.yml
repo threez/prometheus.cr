@@ -1,0 +1,15 @@
+# Used by the CI integration job: Prometheus scrapes the exposition server that
+# spec/integration/integration_spec.cr starts on 127.0.0.1:9464, once per format.
+global:
+  scrape_interval: 1s
+  scrape_timeout: 1s
+
+scrape_configs:
+  - job_name: ours_openmetrics
+    scrape_protocols: [OpenMetricsText1.0.0]
+    static_configs:
+      - targets: ["127.0.0.1:9464"]
+  - job_name: ours_text
+    scrape_protocols: [PrometheusText0.0.4]
+    static_configs:
+      - targets: ["127.0.0.1:9464"]

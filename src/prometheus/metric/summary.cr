@@ -1,5 +1,8 @@
 module Prometheus
   class SummaryChild
+    # Creation time in seconds since the epoch (OpenMetrics `_created`).
+    getter created : Float64 = Time.utc.to_unix_f
+
     def initialize(@window : Int32)
       @ring = [] of Float64
       @next = 0
@@ -54,12 +57,13 @@ module Prometheus
 
     def initialize(name : String, help : String, label_names : Array(String) = [] of String,
                    @quantiles : Array(Float64) = DEFAULT_QUANTILES, @window : Int32 = DEFAULT_WINDOW,
-                   max_series : Int32 = DEFAULT_MAX_SERIES)
+                   max_series : Int32 = DEFAULT_MAX_SERIES,
+                   *, unit : String? = nil, const_labels : Hash(String, String) = {} of String => String)
       raise ArgumentError.new("window must be positive") unless @window > 0
       @quantiles.each do |quantile|
         raise ArgumentError.new("quantile #{quantile} must be within 0..1") unless 0.0 <= quantile <= 1.0
       end
-      super(name, help, label_names, max_series)
+      super(name, help, label_names, max_series, unit: unit, const_labels: const_labels)
     end
 
     def observe(value : Number) : Nil
@@ -90,6 +94,7 @@ module Prometheus
       end
       family.add("#{@name}_sum", sum, labels)
       family.add("#{@name}_count", count.to_f64, labels)
+      family.add_created("#{@name}_created", child.created, labels)
     end
   end
 end
