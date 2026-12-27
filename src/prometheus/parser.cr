@@ -105,7 +105,9 @@ module Prometheus
     private def declare(name : String, type : MetricType, lineno : Int32, state : State) : Nil
       raise ParseError.new("invalid metric name #{name.inspect}", lineno) unless Names.valid_metric_name?(name)
       full = case type
-             when .counter? then name.ends_with?("_total") ? name : "#{name}_total"
+             # Only OpenMetrics declares counters without their `_total` suffix; in
+             # the text format the name is literal and need not have the suffix.
+             when .counter? then !@openmetrics || name.ends_with?("_total") ? name : "#{name}_total"
              when .info?    then name.ends_with?("_info") ? name : "#{name}_info"
              else                name
              end

@@ -5,6 +5,7 @@
 - Fix OpenMetrics output: quotes in HELP are escaped, `_created` series follow their own label set instead of the whole family, and timestamps before 1970 are correct
 - Security: parsing no longer takes quadratic time for input with many distinct metric names
 - Parser: out of range OpenMetrics timestamps and invalid UTF-8 in metric names raise `ParseError` instead of `OverflowError`/`ArgumentError`
+- Parser: counters without `_total` suffix in the text format keep their type instead of becoming an empty `<name>_total` counter plus an untyped family
 
 ## 0.3.0 (2026-12-25)
 

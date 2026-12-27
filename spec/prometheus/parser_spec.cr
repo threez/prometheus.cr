@@ -39,6 +39,14 @@ describe Prometheus::Parser do
     families[1].samples.size.should eq 3
   end
 
+  it "keeps counters without a _total suffix in the text format" do
+    families = parse("# HELP hits Hits\n# TYPE hits counter\nhits 3\n")
+    families.map { |family| {family.name, family.type, family.help} }.should eq [
+      {"hits", Prometheus::MetricType::Counter, "Hits"},
+    ]
+    families.first.samples.map(&.value).should eq [3.0]
+  end
+
   it "treats undeclared series as untyped" do
     families = parse("# HELP plain Plain\nplain 7\n")
     families.first.type.should eq Prometheus::MetricType::Untyped
