@@ -107,6 +107,19 @@ private def with_receiver(statuses : Array(Int32) = [200], &)
   end
 end
 
+# Whether the block returns instead of blocking forever.
+private def finishes?(&block : ->) : Bool
+  done = Channel(Nil).new(1)
+  spawn do
+    block.call
+    done.send(nil)
+  end
+  select
+  when done.receive then true
+  when timeout(5.seconds) then false
+  end
+end
+
 # --- specs -----------------------------------------------------------------------
 
 describe Prometheus::Push::Snappy do
@@ -262,6 +275,38 @@ describe Prometheus::Push::RemoteWrite do
       writer.stop
       received.size.should be >= 3
       errors.should_not be_empty
+    end
+  end
+
+  it "can be stopped more than once and restarted" do
+    with_receiver do |url, received|
+      registry = Prometheus::Registry.new
+      registry.gauge("g", "g")
+      writer = Prometheus::Push::RemoteWrite.new(url)
+      writer.stop # not running
+      writer.start(registry, 1.hour)
+      finishes? { 2.times { writer.stop } }.should be_true
+      received.size.should eq 1
+      writer.start(registry, 1.hour)
+      finishes? { writer.stop }.should be_true
+      received.size.should eq 2
+    end
+  end
+
+  it "can be stopped from the on_error callback" do
+    with_receiver([500]) do |url, received|
+      registry = Prometheus::Registry.new
+      registry.gauge("g", "g")
+      stopped = Channel(Nil).new(1)
+      writers = [] of Prometheus::Push::RemoteWrite
+      writers << Prometheus::Push::RemoteWrite.new(url, max_retries: 0, on_error: ->(_ex : Exception) do
+        writers.first.stop
+        stopped.send(nil)
+      end)
+      writers.first.start(registry, 1.millisecond)
+      finishes? { stopped.receive }.should be_true
+      sleep 20.milliseconds
+      received.size.should eq 1
     end
   end
 

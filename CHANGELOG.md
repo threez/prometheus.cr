@@ -7,6 +7,7 @@
 - Parser: out of range OpenMetrics timestamps and invalid UTF-8 in metric names raise `ParseError` instead of `OverflowError`/`ArgumentError`
 - Parser: counters without `_total` suffix in the text format keep their type instead of becoming an empty `<name>_total` counter plus an untyped family
 - Remote write: a series with a label that is also an external label keeps its own value; the duplicate label made receivers reject the batch
+- Remote write: `#stop` no longer blocks forever when called twice, from `on_error`, or after `on_error` raised
 
 ## 0.3.0 (2026-12-25)
 
