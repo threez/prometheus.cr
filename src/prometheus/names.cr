@@ -23,8 +23,10 @@ module Prometheus
       name
     end
 
-    # Escapes `\` and newline (HELP text).
-    def self.write_help(io : IO, text : String) : Nil
+    # Escapes `\` and newline (HELP text). OpenMetrics also requires *quotes*
+    # to be escaped, the text format does not allow it.
+    def self.write_help(io : IO, text : String, quotes : Bool = false) : Nil
+      return write_label_value(io, text) if quotes
       text.each_char do |char|
         case char
         when '\\' then io << "\\\\"

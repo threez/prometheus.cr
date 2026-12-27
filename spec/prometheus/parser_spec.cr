@@ -90,6 +90,11 @@ describe Prometheus::Parser do
     families[2].samples.size.should eq 3
   end
 
+  it "unescapes quotes in OpenMetrics HELP" do
+    families = parse("# TYPE x gauge\n# HELP x a \\\"b\\\"\nx 1\n# EOF\n", openmetrics: true)
+    families.first.help.should eq "a \"b\""
+  end
+
   it "rejects content after EOF in OpenMetrics" do
     expect_raises(Prometheus::ParseError, /after # EOF/) { parse("# EOF\nm 1\n", openmetrics: true) }
   end

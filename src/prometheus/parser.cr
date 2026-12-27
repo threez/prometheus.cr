@@ -84,7 +84,7 @@ module Prometheus
       end
       if rest = line.lchop?("# HELP ")
         name, help = split_word(rest)
-        state.pending_help[name] = unescape(help, lineno, quotes: false)
+        state.pending_help[name] = unescape(help, lineno, quotes: @openmetrics)
         if family = state.families[state.aliases[name]? || name]?
           family.help = state.pending_help[name]
         end

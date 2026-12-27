@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix OpenMetrics output: quotes in HELP are escaped, `_created` series follow their own label set instead of the whole family, and timestamps before 1970 are correct
+
 ## 0.3.0 (2026-12-25)
 
 - Constant labels: `Registry.new(const_labels)` for every series, `const_labels:` per metric
