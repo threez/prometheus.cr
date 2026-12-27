@@ -18,7 +18,7 @@ Prometheus.register_runtime(registry)
 Prometheus.register_process(registry)
 service = Prometheus::Golden::Service.new("kemal-demo", registry)
 
-add_handler Prometheus::Golden::Handler.kemal(service)
+use Prometheus::Golden::Handler.kemal(service)
 
 get "/users/:id" do |env|
   "user #{env.params.url["id"]}\n"
