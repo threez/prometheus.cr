@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 (2026-12-27)
 
 - Fix OpenMetrics output: quotes in HELP are escaped, `_created` series follow their own label set instead of the whole family, and timestamps before 1970 are correct
 - Security: parsing no longer takes quadratic time for input with many distinct metric names
