@@ -179,6 +179,13 @@ describe Prometheus::Push::RemoteWrite do
     series[1].samples.should eq [{3.0, 42_i64}]
   end
 
+  it "does not repeat a label that is also an external label" do
+    # Receivers reject the whole request when a series has duplicate labels.
+    writer = Prometheus::Push::RemoteWrite.new("http://localhost:1/push", external_labels: {"env" => "test"})
+    family = Prometheus::MetricFamily.new("m", "", Prometheus::MetricType::Gauge).add("m", 2.0, [{"env", "own"}])
+    writer.series([family]).first.labels.should eq [{"__name__", "m"}, {"env", "own"}]
+  end
+
   it "posts snappy compressed protobuf" do
     with_receiver do |url, received|
       registry = Prometheus::Registry.new

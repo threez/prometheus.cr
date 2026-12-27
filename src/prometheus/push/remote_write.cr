@@ -38,6 +38,7 @@ module Prometheus
       end
 
       # Converts families to remote-write series. Samples without timestamp get `now`.
+      # A series that already has an external label's name keeps its own value.
       def series(families : Array(MetricFamily), now : Time = Time.utc) : Array(Protobuf::Series)
         now_ms = now.to_unix_ms
         result = [] of Protobuf::Series
@@ -45,7 +46,9 @@ module Prometheus
           family.samples.each do |sample|
             labels = [{"__name__", sample.name}] of {String, String}
             sample.labels.each { |label| labels << label }
-            @external_labels.each { |name, value| labels << {name, value} }
+            @external_labels.each do |name, value|
+              labels << {name, value} unless sample.labels.any? { |label, _| label == name }
+            end
             labels.sort_by!(&.[0])
             result << Protobuf::Series.new(labels, [{sample.value, sample.timestamp || now_ms}])
           end
