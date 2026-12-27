@@ -24,6 +24,8 @@ module Prometheus
 
       getter uri : URI
 
+      @fiber : Fiber?
+
       def initialize(url : String | URI, @external_labels : Hash(String, String) = {} of String => String,
                      @batch_size : Int32 = 500, @max_retries : Int32 = 3, @backoff : Time::Span = 500.milliseconds,
                      @timeout : Time::Span = 10.seconds, @bearer_token : String? = nil,
@@ -34,10 +36,12 @@ module Prometheus
         raise ArgumentError.new("batch_size must be positive") unless @batch_size > 0
         @external_labels.each_key { |name| Names.validate_label_name!(name) }
         @stop = Channel(Nil).new
+        @done = Channel(Nil).new
         @running = false
       end
 
       # Converts families to remote-write series. Samples without timestamp get `now`.
+      # A series that already has an external label's name keeps its own value.
       def series(families : Array(MetricFamily), now : Time = Time.utc) : Array(Protobuf::Series)
         now_ms = now.to_unix_ms
         result = [] of Protobuf::Series
@@ -45,7 +49,9 @@ module Prometheus
           family.samples.each do |sample|
             labels = [{"__name__", sample.name}] of {String, String}
             sample.labels.each { |label| labels << label }
-            @external_labels.each { |name, value| labels << {name, value} }
+            @external_labels.each do |name, value|
+              labels << {name, value} unless sample.labels.any? { |label, _| label == name }
+            end
             labels.sort_by!(&.[0])
             result << Protobuf::Series.new(labels, [{sample.value, sample.timestamp || now_ms}])
           end
@@ -70,7 +76,9 @@ module Prometheus
       def start(registry : Registry, interval : Time::Span = 15.seconds) : Nil
         return if @running
         @running = true
-        spawn do
+        stop = @stop = Channel(Nil).new
+        done = @done = Channel(Nil).new
+        @fiber = spawn do
           loop do
             begin
               push(registry)
@@ -78,17 +86,23 @@ module Prometheus
               @on_error.try &.call(ex)
             end
             select
-            when @stop.receive
+            when stop.receive?
               break
             when timeout(interval)
             end
           end
-          @running = false
+        ensure
+          done.close
         end
       end
 
+      # Stops the periodic push and waits for one that is in progress, unless
+      # called from the `on_error` callback.
       def stop : Nil
-        @stop.send(nil) if @running
+        return unless @running
+        @running = false
+        @stop.close
+        @done.receive? unless @fiber == Fiber.current
       end
 
       private def send_batch(body : Bytes) : Nil

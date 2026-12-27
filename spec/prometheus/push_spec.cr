@@ -107,6 +107,19 @@ private def with_receiver(statuses : Array(Int32) = [200], &)
   end
 end
 
+# Whether the block returns instead of blocking forever.
+private def finishes?(&block : ->) : Bool
+  done = Channel(Nil).new(1)
+  spawn do
+    block.call
+    done.send(nil)
+  end
+  select
+  when done.receive then true
+  when timeout(5.seconds) then false
+  end
+end
+
 # --- specs -----------------------------------------------------------------------
 
 describe Prometheus::Push::Snappy do
@@ -148,6 +161,11 @@ describe Prometheus::Push::Snappy do
     expect_raises(Prometheus::Push::Snappy::Error, /truncated/) { decode.call(Bytes[4, 0x00, 'a'.ord, 0x02, 0x01]) }
     expect_raises(Prometheus::Push::Snappy::Error, /truncated/) { decode.call(Bytes[4, 0x00, 'a'.ord, 0x03, 0x01, 0x00]) }
     expect_raises(Prometheus::Push::Snappy::Error, /truncated literal length/) { decode.call(Bytes[100, 0xf0]) }
+    # Lengths and offsets that do not fit an Int32
+    expect_raises(Prometheus::Push::Snappy::Error, /overruns input/) { decode.call(Bytes[5, 0xfc, 0x00, 0x00, 0x00, 0x80]) }
+    expect_raises(Prometheus::Push::Snappy::Error, /overruns input/) { decode.call(Bytes[5, 0xfc, 0xff, 0xff, 0xff, 0x7f]) }
+    expect_raises(Prometheus::Push::Snappy::Error, /overruns input/) { decode.call(Bytes[5, 0xfc, 0xff, 0xff, 0xff, 0xff]) }
+    expect_raises(Prometheus::Push::Snappy::Error, /invalid copy offset/) { decode.call(Bytes[5, 0x00, 'a'.ord, 0x0f, 0x00, 0x00, 0x00, 0xf0]) }
     expect_raises(Prometheus::Push::Snappy::Error, /decoded 1 bytes, expected 5/) { decode.call(Bytes[5, 0x00, 'a'.ord]) }
     expect_raises(Prometheus::Push::Snappy::Error, /copy overruns output/) { decode.call(Bytes[5, 0x00, 'a'.ord, 0x1d, 0x01]) }
   end
@@ -177,6 +195,13 @@ describe Prometheus::Push::RemoteWrite do
     series[0].labels.should eq [{"__name__", "m"}, {"a", "2"}, {"env", "test"}, {"z", "1"}]
     series[0].samples.should eq [{2.0, 1000_i64}]
     series[1].samples.should eq [{3.0, 42_i64}]
+  end
+
+  it "does not repeat a label that is also an external label" do
+    # Receivers reject the whole request when a series has duplicate labels.
+    writer = Prometheus::Push::RemoteWrite.new("http://localhost:1/push", external_labels: {"env" => "test"})
+    family = Prometheus::MetricFamily.new("m", "", Prometheus::MetricType::Gauge).add("m", 2.0, [{"env", "own"}])
+    writer.series([family]).first.labels.should eq [{"__name__", "m"}, {"env", "own"}]
   end
 
   it "posts snappy compressed protobuf" do
@@ -255,6 +280,38 @@ describe Prometheus::Push::RemoteWrite do
       writer.stop
       received.size.should be >= 3
       errors.should_not be_empty
+    end
+  end
+
+  it "can be stopped more than once and restarted" do
+    with_receiver do |url, received|
+      registry = Prometheus::Registry.new
+      registry.gauge("g", "g")
+      writer = Prometheus::Push::RemoteWrite.new(url)
+      writer.stop # not running
+      writer.start(registry, 1.hour)
+      finishes? { 2.times { writer.stop } }.should be_true
+      received.size.should eq 1
+      writer.start(registry, 1.hour)
+      finishes? { writer.stop }.should be_true
+      received.size.should eq 2
+    end
+  end
+
+  it "can be stopped from the on_error callback" do
+    with_receiver([500]) do |url, received|
+      registry = Prometheus::Registry.new
+      registry.gauge("g", "g")
+      stopped = Channel(Nil).new(1)
+      writers = [] of Prometheus::Push::RemoteWrite
+      writers << Prometheus::Push::RemoteWrite.new(url, max_retries: 0, on_error: ->(_ex : Exception) do
+        writers.first.stop
+        stopped.send(nil)
+      end)
+      writers.first.start(registry, 1.millisecond)
+      finishes? { stopped.receive }.should be_true
+      sleep 20.milliseconds
+      received.size.should eq 1
     end
   end
 

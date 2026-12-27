@@ -33,11 +33,39 @@ module Prometheus
         end
         unless family.help.empty?
           io << "# HELP " << name << ' '
-          Names.write_help(io, family.help)
+          Names.write_help(io, family.help, quotes: true)
           io << '\n'
         end
-        family.samples.each { |sample| Text.write_sample(sample, io, timestamp_seconds: true) }
-        family.created.each { |sample| Text.write_sample(sample, io, timestamp_seconds: true) }
+        write_samples(family, io)
+      end
+
+      # Samples of one metric (label set) must not be interleaved with others,
+      # so each `_created` sample follows the last sample of its metric.
+      private def self.write_samples(family : MetricFamily, io : IO) : Nil
+        created = family.created.group_by(&.labels)
+        previous = nil
+        family.samples.each do |sample|
+          unless created.empty?
+            labels = metric_labels(family, sample)
+            write_created(created.delete(previous), io) if previous && previous != labels
+            previous = labels
+          end
+          Text.write_sample(sample, io, timestamp_seconds: true)
+        end
+        created.each_value { |samples| write_created(samples, io) }
+      end
+
+      private def self.write_created(samples : Array(Sample)?, io : IO) : Nil
+        samples.try &.each { |sample| Text.write_sample(sample, io, timestamp_seconds: true) }
+      end
+
+      # The labels identifying the metric, without those added per sample.
+      private def self.metric_labels(family : MetricFamily, sample : Sample) : LabelPairs
+        case family.type
+        when .histogram? then sample.labels.reject { |name, _| name == "le" }
+        when .summary?   then sample.labels.reject { |name, _| name == "quantile" }
+        else                  sample.labels
+        end
       end
     end
   end

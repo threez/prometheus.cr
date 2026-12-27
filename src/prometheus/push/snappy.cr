@@ -41,17 +41,18 @@ module Prometheus
           pos += 1
           case tag & 0x03
           when 0 # literal
-            len = (tag >> 2).to_i
-            if len >= 60
-              extra = len - 59
+            length = (tag >> 2).to_i64
+            if length >= 60
+              extra = length.to_i - 59
               raise Error.new("truncated literal length") if pos + extra > data.size
-              len = 0
-              extra.times { |i| len |= data[pos + i].to_i << (8 * i) }
+              length = 0_i64
+              extra.times { |i| length |= data[pos + i].to_i64 << (8 * i) }
               pos += extra
             end
-            len += 1
-            raise Error.new("literal overruns input") if pos + len > data.size
-            raise Error.new("literal overruns output") if written + len > output.size
+            length += 1
+            raise Error.new("literal overruns input") if length > data.size - pos
+            raise Error.new("literal overruns output") if length > output.size - written
+            len = length.to_i
             data[pos, len].copy_to(output + written)
             pos += len
             written += len
@@ -80,6 +81,7 @@ module Prometheus
         else
           raise Error.new("truncated copy") if pos + 4 > data.size
           offset = data[pos].to_u32 | (data[pos + 1].to_u32 << 8) | (data[pos + 2].to_u32 << 16) | (data[pos + 3].to_u32 << 24)
+          raise Error.new("invalid copy offset") if offset > Int32::MAX
           {1 + (tag >> 2).to_i, offset.to_i, pos + 4}
         end
       end

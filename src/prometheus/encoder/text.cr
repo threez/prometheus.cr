@@ -38,7 +38,9 @@ module Prometheus
         Names.write_value(io, sample.value)
         if ts = sample.timestamp
           if timestamp_seconds
-            io << ' ' << ts // 1000 << '.' << (ts % 1000).to_s.rjust(3, '0')
+            io << ' '
+            io << '-' if ts < 0
+            io << ts.tdiv(1000).abs << '.' << ts.remainder(1000).abs.to_s.rjust(3, '0')
           else
             io << ' ' << ts
           end

@@ -9,7 +9,8 @@ module Prometheus
     getter states : Array(String)
 
     def initialize(name : String, @help : String, @states : Array(String))
-      @name = Names.validate_metric_name!(name)
+      # The name is also used as a label name, which must not contain colons.
+      @name = Names.validate_label_name!(name)
       raise ArgumentError.new("a state set needs at least one state") if @states.empty?
       raise ArgumentError.new("duplicate states") if @states.uniq.size != @states.size
       @values = Hash(String, Bool).new(false)

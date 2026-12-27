@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.1 (2026-12-27)
+
+- Fix OpenMetrics output: quotes in HELP are escaped, `_created` series follow their own label set instead of the whole family, and timestamps before 1970 are correct
+- Security: parsing no longer takes quadratic time for input with many distinct metric names
+- Parser: out of range OpenMetrics timestamps and invalid UTF-8 in metric names raise `ParseError` instead of `OverflowError`/`ArgumentError`
+- Parser: counters without `_total` suffix in the text format keep their type instead of becoming an empty `<name>_total` counter plus an untyped family
+- Remote write: a series with a label that is also an external label keeps its own value; the duplicate label made receivers reject the batch
+- Remote write: `#stop` no longer blocks forever when called twice, from `on_error`, or after `on_error` raised
+- `Snappy.decode` raises `Snappy::Error` for all corrupt lengths and offsets, not `ArgumentError` or `OverflowError`
+- `StateSet` rejects names containing `:`; they became an invalid label name that made Prometheus drop the whole scrape
+- Server: `gzip;q=0` disables compression, authentication schemes are case-insensitive, and `#listen` works again after a failed bind
+
 ## 0.3.0 (2026-12-25)
 
 - Constant labels: `Registry.new(const_labels)` for every series, `const_labels:` per metric

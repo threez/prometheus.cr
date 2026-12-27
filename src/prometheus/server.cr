@@ -35,12 +35,13 @@ module Prometheus
       def authorized?(header : String?) : Bool
         return true if none?
         return false unless header
-        if (token = @bearer_token) && header.starts_with?("Bearer ")
-          return same?(header[7..], token)
+        scheme, _, credentials = header.partition(' ')
+        if (token = @bearer_token) && scheme.compare("Bearer", case_insensitive: true) == 0
+          return same?(credentials, token)
         end
-        if (basic = @basic) && header.starts_with?("Basic ")
+        if (basic = @basic) && scheme.compare("Basic", case_insensitive: true) == 0
           decoded = begin
-            Base64.decode_string(header[6..])
+            Base64.decode_string(credentials)
           rescue Base64::Error
             return false
           end
@@ -128,13 +129,21 @@ module Prometheus
         if request.method == "HEAD"
           return
         end
-        if @gzip && (request.headers["Accept-Encoding"]? || "").includes?("gzip")
+        if @gzip && accepts_gzip?(request)
           response.headers["Content-Encoding"] = "gzip"
           Compress::Gzip::Writer.open(response) { |gzip| encode(openmetrics, families, gzip) }
         else
           encode(openmetrics, families, response)
         end
         @duration.observe((Time.instant - start).total_seconds)
+      end
+
+      # Whether `Accept-Encoding` lists gzip without refusing it (`gzip;q=0`).
+      private def accepts_gzip?(request : HTTP::Request) : Bool
+        (request.headers["Accept-Encoding"]? || "").split(',').any? do |entry|
+          coding, _, params = entry.partition(';')
+          coding.strip.compare("gzip", case_insensitive: true) == 0 && !params.strip.matches?(/\Aq=0(\.0*)?\z/i)
+        end
       end
 
       private def encode(openmetrics : Bool, families : Array(MetricFamily), io : IO) : Nil
@@ -171,12 +180,13 @@ module Prometheus
 
     # Binds the socket; useful to learn the port when `port` is 0.
     def bind : Socket::IPAddress
+      address = if tls = @tls
+                  @http.bind_tls(@host, @port, tls)
+                else
+                  @http.bind_tcp(@host, @port)
+                end
       @bound = true
-      if tls = @tls
-        @http.bind_tls(@host, @port, tls)
-      else
-        @http.bind_tcp(@host, @port)
-      end
+      address
     end
 
     # Blocks serving requests until `#close`.

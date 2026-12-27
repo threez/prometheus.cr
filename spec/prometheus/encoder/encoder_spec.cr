@@ -58,7 +58,7 @@ describe Prometheus::Encoder::OpenMetrics do
       mode{mode="on"} 1
       mode{mode="off"} 0
       # TYPE req counter
-      # HELP req Requests "served"\nsecond line
+      # HELP req Requests \"served\"\nsecond line
       req_total{path="a\"b\\c\nd"} 2
       # TYPE temp gauge
       # HELP temp Temperature
@@ -72,6 +72,29 @@ describe Prometheus::Encoder::OpenMetrics do
     f = Prometheus::MetricFamily.new("x", "", Prometheus::MetricType::Gauge).add("x", 1.0, timestamp: 1_005_i64)
     Prometheus::Encoder::OpenMetrics.encode([f], IO::Memory.new)
     Prometheus::Encoder::OpenMetrics.encode([f]).should eq "# TYPE x gauge\nx 1 1.005\n# EOF\n"
+  end
+
+  it "writes timestamps before the epoch" do
+    f = Prometheus::MetricFamily.new("x", "", Prometheus::MetricType::Gauge)
+    f.add("x", 1.0, timestamp: -1_i64).add("x", 1.0, timestamp: -1_500_i64)
+    Prometheus::Encoder::OpenMetrics.encode([f]).should eq "# TYPE x gauge\nx 1 -0.001\nx 1 -1.500\n# EOF\n"
+  end
+
+  it "does not interleave the samples of different label sets" do
+    registry = Prometheus::Registry.new({"env" => "test"})
+    counter = registry.counter("c", "", ["k"])
+    histogram = registry.histogram("h", "", ["k"], buckets: [1.0])
+    summary = registry.summary("s", "", ["k"], quantiles: [0.5])
+    {"a", "b"}.each do |value|
+      counter.labels(value).inc
+      histogram.labels(value).observe(0.5)
+      summary.labels(value).observe(0.5)
+    end
+    lines = Prometheus::Encoder::OpenMetrics.encode(registry.gather).lines.reject(&.starts_with?('#'))
+    lines.map { |line| "#{line[0]} #{line[/k="(.)"/, 1]}" }.chunks(&.itself).map(&.first).should eq [
+      "c a", "c b", "h a", "h b", "s a", "s b",
+    ]
+    lines.count(&.includes?("_created{")).should eq 6
   end
 
   it "exposes the content types" do

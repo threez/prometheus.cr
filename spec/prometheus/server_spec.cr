@@ -64,6 +64,21 @@ describe Prometheus::Server::Handler do
     request(h, headers: HTTP::Headers{"Authorization" => "Bearer s3cret"}).status_code.should eq 200
   end
 
+  it "ignores the case of the authentication scheme" do
+    request(handler(bearer_token: "s3cret"), headers: HTTP::Headers{"Authorization" => "bearer s3cret"}).status_code.should eq 200
+    h = handler(basic_auth: {"prom", "pw"})
+    request(h, headers: HTTP::Headers{"Authorization" => "BASIC " + Base64.strict_encode("prom:pw")}).status_code.should eq 200
+  end
+
+  it "does not compress when gzip is refused" do
+    {"gzip;q=0", "gzip; q=0.0, identity", "deflate"}.each do |accept|
+      request(handler, headers: HTTP::Headers{"Accept-Encoding" => accept}, decompress: false).headers["Content-Encoding"]?.should be_nil
+    end
+    {"gzip", "deflate, gzip;q=0.5"}.each do |accept|
+      request(handler, headers: HTTP::Headers{"Accept-Encoding" => accept}, decompress: false).headers["Content-Encoding"]?.should eq "gzip"
+    end
+  end
+
   it "supports basic auth" do
     h = handler(basic_auth: {"prom", "pw"})
     response = request(h)
@@ -97,6 +112,18 @@ describe Prometheus::Server::Handler do
 end
 
 describe Prometheus::Server do
+  it "can listen after a failed attempt to bind" do
+    blocker = TCPServer.new("127.0.0.1", 0)
+    server = Prometheus::Server.new(Prometheus::Registry.new, port: blocker.local_address.port)
+    expect_raises(Socket::BindError) { server.listen }
+    blocker.close
+    spawn do
+      sleep 20.milliseconds
+      server.close
+    end
+    server.listen
+  end
+
   it "listens on a real socket" do
     registry = Prometheus::Registry.new
     registry.counter("hits", "Hits").inc

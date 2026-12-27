@@ -39,6 +39,14 @@ describe Prometheus::Parser do
     families[1].samples.size.should eq 3
   end
 
+  it "keeps counters without a _total suffix in the text format" do
+    families = parse("# HELP hits Hits\n# TYPE hits counter\nhits 3\n")
+    families.map { |family| {family.name, family.type, family.help} }.should eq [
+      {"hits", Prometheus::MetricType::Counter, "Hits"},
+    ]
+    families.first.samples.map(&.value).should eq [3.0]
+  end
+
   it "treats undeclared series as untyped" do
     families = parse("# HELP plain Plain\nplain 7\n")
     families.first.type.should eq Prometheus::MetricType::Untyped
@@ -90,6 +98,11 @@ describe Prometheus::Parser do
     families[2].samples.size.should eq 3
   end
 
+  it "unescapes quotes in OpenMetrics HELP" do
+    families = parse("# TYPE x gauge\n# HELP x a \\\"b\\\"\nx 1\n# EOF\n", openmetrics: true)
+    families.first.help.should eq "a \"b\""
+  end
+
   it "rejects content after EOF in OpenMetrics" do
     expect_raises(Prometheus::ParseError, /after # EOF/) { parse("# EOF\nm 1\n", openmetrics: true) }
   end
@@ -121,6 +134,29 @@ describe Prometheus::Parser do
 
   it "reports OpenMetrics timestamp errors" do
     expect_raises(Prometheus::ParseError, /timestamp/) { parse("m 1 x\n", openmetrics: true) }
+  end
+
+  it "reports OpenMetrics timestamps that do not fit" do
+    {"1e300", "-1e300", "nan", "inf"}.each do |timestamp|
+      expect_raises(Prometheus::ParseError, /timestamp/) { parse("m 1 #{timestamp}\n", openmetrics: true) }
+    end
+  end
+
+  it "reports metric names that are not valid UTF-8" do
+    expect_raises(Prometheus::ParseError, /invalid metric name/) { parse("# TYPE \xff counter\n") }
+  end
+
+  it "assigns interleaved histogram and summary series to their family" do
+    families = parse("# TYPE h histogram\n# TYPE s summary\ns_sum 1\nh_count 1\ns_count 1\nh_sum 1\nh_bucket{le=\"+Inf\"} 1\n")
+    families.map { |family| {family.name, family.samples.size} }.should eq [{"h", 3}, {"s", 2}]
+  end
+
+  it "stays fast with many distinct metric names" do
+    text = String.build { |io| 50_000.times { |i| io << "metric_" << i << " 1\nmetric_" << i << "_created 1\n" } }
+    start = Time.instant
+    parse(text).size.should eq 100_000
+    # Took minutes when every sample scanned all families.
+    (Time.instant - start).should be < 5.seconds
   end
 
   it "enforces the line length limit" do

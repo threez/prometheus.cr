@@ -84,7 +84,7 @@ module Prometheus
       end
       if rest = line.lchop?("# HELP ")
         name, help = split_word(rest)
-        state.pending_help[name] = unescape(help, lineno, quotes: false)
+        state.pending_help[name] = unescape(help, lineno, quotes: @openmetrics)
         if family = state.families[state.aliases[name]? || name]?
           family.help = state.pending_help[name]
         end
@@ -105,7 +105,9 @@ module Prometheus
     private def declare(name : String, type : MetricType, lineno : Int32, state : State) : Nil
       raise ParseError.new("invalid metric name #{name.inspect}", lineno) unless Names.valid_metric_name?(name)
       full = case type
-             when .counter? then name.ends_with?("_total") ? name : "#{name}_total"
+             # Only OpenMetrics declares counters without their `_total` suffix; in
+             # the text format the name is literal and need not have the suffix.
+             when .counter? then !@openmetrics || name.ends_with?("_total") ? name : "#{name}_total"
              when .info?    then name.ends_with?("_info") ? name : "#{name}_info"
              else                name
              end
@@ -149,9 +151,10 @@ module Prometheus
     # The counter, histogram or summary family a `_created` series belongs to.
     private def created_owner(name : String, state : State) : MetricFamily?
       base = name.rchop("_created")
-      state.families.each_value.find do |family|
-        (family.type.counter? && family.name == "#{base}_total") ||
-          ((family.type.histogram? || family.type.summary?) && family.name == base)
+      if (family = state.families["#{base}_total"]?) && family.type.counter?
+        family
+      elsif (family = state.families[base]?) && (family.type.histogram? || family.type.summary?)
+        family
       end
     end
 
@@ -182,8 +185,12 @@ module Prometheus
       if (current = state.current) && member?(current, name)
         return current
       end
-      state.families.each_value do |family|
-        return family if member?(family, name)
+      if known = state.families[name]?
+        return known
+      end
+      {"_bucket", "_sum", "_count"}.each do |suffix|
+        next unless base = name.rchop?(suffix)
+        return known if (known = state.families[base]?) && member?(known, name)
       end
       state.families[name] = MetricFamily.new(name, state.pending_help[name]? || "", MetricType::Untyped).tap do |family|
         state.current = family
@@ -216,7 +223,9 @@ module Prometheus
     private def parse_timestamp(token : String, lineno : Int32) : Int64
       if @openmetrics
         seconds = token.to_f64?(whitespace: false) || raise ParseError.new("invalid timestamp #{token.inspect}", lineno)
-        (seconds * 1000).round.to_i64
+        millis = (seconds * 1000).round
+        raise ParseError.new("timestamp out of range #{token.inspect}", lineno) unless millis.abs < Int64::MAX.to_f64
+        millis.to_i64
       else
         token.to_i64?(whitespace: false) || raise ParseError.new("invalid timestamp #{token.inspect}", lineno)
       end
