@@ -5,12 +5,12 @@ module Prometheus
     LABEL_NAME  = /\A[a-zA-Z_][a-zA-Z0-9_]*\z/
 
     def self.valid_metric_name?(name : String) : Bool
-      METRIC_NAME.matches?(name)
+      name.valid_encoding? && METRIC_NAME.matches?(name)
     end
 
     # Label names starting with `__` are reserved for internal use.
     def self.valid_label_name?(name : String) : Bool
-      LABEL_NAME.matches?(name) && !name.starts_with?("__")
+      name.valid_encoding? && LABEL_NAME.matches?(name) && !name.starts_with?("__")
     end
 
     def self.validate_metric_name!(name : String) : String

@@ -128,6 +128,29 @@ describe Prometheus::Parser do
     expect_raises(Prometheus::ParseError, /timestamp/) { parse("m 1 x\n", openmetrics: true) }
   end
 
+  it "reports OpenMetrics timestamps that do not fit" do
+    {"1e300", "-1e300", "nan", "inf"}.each do |timestamp|
+      expect_raises(Prometheus::ParseError, /timestamp/) { parse("m 1 #{timestamp}\n", openmetrics: true) }
+    end
+  end
+
+  it "reports metric names that are not valid UTF-8" do
+    expect_raises(Prometheus::ParseError, /invalid metric name/) { parse("# TYPE \xff counter\n") }
+  end
+
+  it "assigns interleaved histogram and summary series to their family" do
+    families = parse("# TYPE h histogram\n# TYPE s summary\ns_sum 1\nh_count 1\ns_count 1\nh_sum 1\nh_bucket{le=\"+Inf\"} 1\n")
+    families.map { |family| {family.name, family.samples.size} }.should eq [{"h", 3}, {"s", 2}]
+  end
+
+  it "stays fast with many distinct metric names" do
+    text = String.build { |io| 50_000.times { |i| io << "metric_" << i << " 1\nmetric_" << i << "_created 1\n" } }
+    start = Time.instant
+    parse(text).size.should eq 100_000
+    # Took minutes when every sample scanned all families.
+    (Time.instant - start).should be < 5.seconds
+  end
+
   it "enforces the line length limit" do
     expect_raises(Prometheus::ParseError, /exceeds 20 bytes/) { parse("m{a=\"#{"x" * 50}\"} 1\n", max_line_bytes: 20) }
   end
