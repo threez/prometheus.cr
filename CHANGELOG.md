@@ -9,6 +9,7 @@
 - Remote write: a series with a label that is also an external label keeps its own value; the duplicate label made receivers reject the batch
 - Remote write: `#stop` no longer blocks forever when called twice, from `on_error`, or after `on_error` raised
 - `Snappy.decode` raises `Snappy::Error` for all corrupt lengths and offsets, not `ArgumentError` or `OverflowError`
+- `StateSet` rejects names containing `:`; they became an invalid label name that made Prometheus drop the whole scrape
 
 ## 0.3.0 (2026-12-25)
 

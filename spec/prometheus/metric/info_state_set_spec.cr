@@ -38,6 +38,7 @@ describe Prometheus::StateSet do
   it "validates states" do
     expect_raises(ArgumentError) { Prometheus::StateSet.new("m", "m", [] of String) }
     expect_raises(ArgumentError) { Prometheus::StateSet.new("m", "m", ["a", "a"]) }
+    expect_raises(Prometheus::InvalidNameError) { Prometheus::StateSet.new("app:mode", "m", ["a"]) }
     s = Prometheus::StateSet.new("m", "m", ["a"])
     expect_raises(ArgumentError) { s.set("x") }
     expect_raises(ArgumentError) { s.only("x") }
