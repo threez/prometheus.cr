@@ -10,6 +10,7 @@
 - Remote write: `#stop` no longer blocks forever when called twice, from `on_error`, or after `on_error` raised
 - `Snappy.decode` raises `Snappy::Error` for all corrupt lengths and offsets, not `ArgumentError` or `OverflowError`
 - `StateSet` rejects names containing `:`; they became an invalid label name that made Prometheus drop the whole scrape
+- Server: `gzip;q=0` disables compression, authentication schemes are case-insensitive, and `#listen` works again after a failed bind
 
 ## 0.3.0 (2026-12-25)
 

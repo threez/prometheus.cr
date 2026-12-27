@@ -168,7 +168,7 @@ Prometheus::Parser.new(openmetrics: false).parse(text)
 ```
 
 The parser bounds line length (1 MiB) and the number of series (1 000 000), validates names and
-reports `Prometheus::ParseError` with line numbers. `_created` series and exemplars are dropped.
+reports `Prometheus::ParseError` with line numbers. Exemplars are dropped.
 
 ## Push
 
