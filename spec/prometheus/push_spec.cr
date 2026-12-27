@@ -161,6 +161,11 @@ describe Prometheus::Push::Snappy do
     expect_raises(Prometheus::Push::Snappy::Error, /truncated/) { decode.call(Bytes[4, 0x00, 'a'.ord, 0x02, 0x01]) }
     expect_raises(Prometheus::Push::Snappy::Error, /truncated/) { decode.call(Bytes[4, 0x00, 'a'.ord, 0x03, 0x01, 0x00]) }
     expect_raises(Prometheus::Push::Snappy::Error, /truncated literal length/) { decode.call(Bytes[100, 0xf0]) }
+    # Lengths and offsets that do not fit an Int32
+    expect_raises(Prometheus::Push::Snappy::Error, /overruns input/) { decode.call(Bytes[5, 0xfc, 0x00, 0x00, 0x00, 0x80]) }
+    expect_raises(Prometheus::Push::Snappy::Error, /overruns input/) { decode.call(Bytes[5, 0xfc, 0xff, 0xff, 0xff, 0x7f]) }
+    expect_raises(Prometheus::Push::Snappy::Error, /overruns input/) { decode.call(Bytes[5, 0xfc, 0xff, 0xff, 0xff, 0xff]) }
+    expect_raises(Prometheus::Push::Snappy::Error, /invalid copy offset/) { decode.call(Bytes[5, 0x00, 'a'.ord, 0x0f, 0x00, 0x00, 0x00, 0xf0]) }
     expect_raises(Prometheus::Push::Snappy::Error, /decoded 1 bytes, expected 5/) { decode.call(Bytes[5, 0x00, 'a'.ord]) }
     expect_raises(Prometheus::Push::Snappy::Error, /copy overruns output/) { decode.call(Bytes[5, 0x00, 'a'.ord, 0x1d, 0x01]) }
   end
