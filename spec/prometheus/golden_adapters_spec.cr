@@ -1,6 +1,6 @@
 require "../spec_helper"
-require "mux"
 require "../../src/prometheus/golden/kemal"
+require "../../src/prometheus/golden/mux"
 
 private def new_service
   registry = Prometheus::Registry.new
@@ -93,6 +93,35 @@ describe "Golden::Service#instrument with Mux::Router" do
     context, _ = context_for("GET", "/boom")
     expect_raises(Exception, "nope") { proc.call(context) }
     requests(registry.gather, "/boom", "GET", "error").should eq 1.0
+  end
+end
+
+describe "Prometheus::Golden::Handler.mux" do
+  it "uses the Mux route template and other for unrouted requests" do
+    service, registry = new_service
+    router = Mux::Router.new
+    router.get("/users/:id") { |context| context.response.print("user #{context.request.path_param("id")}") }
+    router.post("/orders", StatusHandler.new(503))
+    router.get("/raise") { |_| raise "route exploded" }
+    handler = Prometheus::Golden::Handler.mux(service)
+    handler.next = router
+
+    {"/users/1", "/users/2", "/nothing-here-#{Random.rand(1000)}"}.each do |path|
+      context, _ = context_for("GET", path)
+      handler.call(context)
+    end
+    context, _ = context_for("POST", "/orders")
+    handler.call(context)
+    context, _ = context_for("GET", "/raise")
+    expect_raises(Exception, "route exploded") { handler.call(context) }
+
+    families = registry.gather
+    requests(families, "/users/:id", "GET", "2xx").should eq 2.0
+    requests(families, "/orders", "POST", "5xx").should eq 1.0
+    requests(families, "/raise", "GET", "error").should eq 1.0
+    requests(families, "other", "GET", "4xx").should eq 1.0
+    # No series carries a raw path.
+    families.find! { |family| family.name == "golden_requests_total" }.samples.size.should eq 4
   end
 end
 

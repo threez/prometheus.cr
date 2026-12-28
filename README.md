@@ -28,8 +28,9 @@ Requires Crystal >= 1.22.0. Only `require "prometheus"` loads the core; optional
 - `prometheus/server`: `Server` (listener) and `Server::Handler`
 - `prometheus/scraper`: `Scraper`
 - `prometheus/push`: `Push::Pushgateway`, `Push::RemoteWrite`
-- `prometheus/golden`: golden signals, `Golden::Handler` (plain `HTTP::Server`, Mux via `Service#instrument`)
+- `prometheus/golden`: golden signals, `Golden::Handler` (plain `HTTP::Server`, or any router via a resolver block)
 - `prometheus/golden/kemal`: `Golden::Handler.kemal` middleware for Kemal
+- `prometheus/golden/mux`: `Golden::Handler.mux` middleware for [mux](https://github.com/threez/mux.cr) >= 0.2.0
 
 ## Quick start
 

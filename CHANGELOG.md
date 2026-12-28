@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Golden signals: `Golden::Handler.mux` (`require "prometheus/golden/mux"`) uses the route template Mux matched, so routes no longer have to be wrapped with `Service#instrument`; requires mux >= 0.2.0
+
 ## 0.3.1 (2026-12-27)
 
 - Fix OpenMetrics output: quotes in HELP are escaped, `_created` series follow their own label set instead of the whole family, and timestamps before 1970 are correct

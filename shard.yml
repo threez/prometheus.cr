@@ -13,6 +13,7 @@ development_dependencies:
     version: ~> 1.15
   mux:
     github: threez/mux.cr
+    version: ~> 0.2
   ameba:
     github: crystal-ameba/ameba
     version: ~> 1.7.0

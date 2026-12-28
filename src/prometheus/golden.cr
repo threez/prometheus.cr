@@ -184,7 +184,8 @@ module Prometheus
       end
 
       # Wraps `handler` so every request is recorded under the fixed `route`
-      # template. For routers that hide the matched pattern, e.g. `Mux::Router`:
+      # template. For routers that hide the matched pattern; for Kemal and Mux
+      # use `Handler.kemal` and `Handler.mux` instead:
       #
       # ```
       # router.get("/users/:id", service.instrument("/users/:id", users_handler))
@@ -257,7 +258,8 @@ module Prometheus
     # with a resolver block instead of a list. The block runs after the request
     # was handled (also when it raised), so routers have populated the context;
     # return `nil` for "not found". For Kemal use `require "prometheus/golden/kemal"`
-    # and `Handler.kemal(service)`:
+    # and `Handler.kemal(service)`, for Mux `require "prometheus/golden/mux"` and
+    # `Handler.mux(service)`:
     #
     # ```
     # add_handler Prometheus::Golden::Handler.new(service) { |context| context.route_found? ? context.route.path : nil }
