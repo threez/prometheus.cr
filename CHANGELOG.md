@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-28)
 
 - Golden signals: `Golden::Handler.mux` (`require "prometheus/golden/mux"`) uses the route template Mux matched, so routes no longer have to be wrapped with `Service#instrument`; requires mux >= 0.2.0
 
