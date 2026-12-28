@@ -63,12 +63,14 @@ every case it is a registered template, never `request.path`.
 - **Kemal**: `require "prometheus/golden/kemal"` and `add_handler Golden::Handler.kemal(service)`.
   The route is the template Kemal matched (`/users/:id`). Unrouted requests (404, static files)
   become `other`, and exceptions raised by routes are counted as errors.
-- **Mux** (`threez/mux.cr`) and other routers that hide the matched pattern: wrap each handler with
-  `service.instrument(template, handler)`, or the block form `service.instrument(template) { |context| ... }`
-  which returns a proc you can pass with `&`.
+- **Mux** (`threez/mux.cr` >= 0.2.0): `require "prometheus/golden/mux"` and put `Golden::Handler.mux(service)`
+  in front of the router. The route is the template Mux matched (`/users/:id`). Unrouted requests
+  become `other`, and exceptions raised by routes are counted as errors.
 - **Any other framework**: give `Golden::Handler.new(service) { |context| ... }` a block that returns
   the matched template, or `nil` for "not found". The block runs after the request was handled, also
   when it raised, and a block that raises is treated as `nil`.
+- **Routers that hide the matched pattern**: wrap each handler with `service.instrument(template, handler)`,
+  or the block form `service.instrument(template) { |context| ... }` which returns a proc you can pass with `&`.
 
 ```crystal
 # Kemal
@@ -81,10 +83,14 @@ get("/users/:id") { |env| env.params.url["id"] }
 Kemal.run
 
 # Mux
+require "mux"
+require "prometheus/golden/mux"
+
+service = Prometheus::Golden::Service.new("api")
 router = Mux::Router.new
-router.get("/users/:id", &service.instrument("/users/:id") { |context| show_user(context) })
-router.post("/orders", service.instrument("/orders", OrdersHandler.new))
-server = HTTP::Server.new([router])
+router.get("/users/:id") { |context| show_user(context) }
+router.post("/orders", OrdersHandler.new)
+server = HTTP::Server.new([Prometheus::Golden::Handler.mux(service), router])
 
 # Any framework that exposes its matched route
 handler = Prometheus::Golden::Handler.new(service) { |context| MyRouter.matched_template(context) } # your router API
@@ -92,8 +98,8 @@ handler = Prometheus::Golden::Handler.new(service) { |context| MyRouter.matched_
 
 Runnable versions: [examples/mux.cr](../examples/mux.cr) and [examples/kemal.cr](../examples/kemal.cr).
 
-The `prometheus/golden/kemal` file is the only one that requires Kemal. The core shard has no
-runtime dependencies, and `prometheus/golden` does not load Kemal or Mux.
+Only `prometheus/golden/kemal` requires Kemal and only `prometheus/golden/mux` requires Mux; add the
+framework to your own `shard.yml`. The core shard has no runtime dependencies, and `prometheus/golden` does not load Kemal or Mux.
 
 ### Cardinality safety
 

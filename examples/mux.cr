@@ -3,11 +3,11 @@ require "../src/prometheus"
 require "../src/prometheus/runtime"
 require "../src/prometheus/process"
 require "../src/prometheus/server"
-require "../src/prometheus/golden"
+require "../src/prometheus/golden/mux"
 
-# Golden signals for a Mux router. Mux does not expose the pattern it matched, so every
-# route is wrapped with `service.instrument(template, ...)` and the `route` label is
-# that template, never the raw path. Requests no route matched are recorded as `other`.
+# Golden signals for a Mux router. `Handler.mux` reads the route template Mux matched
+# (`/users/:id`), so the `route` label stays bounded; requests no route matched are
+# recorded as `other`, and exceptions in routes count as errors.
 #
 #   crystal run examples/mux.cr
 #   curl -s localhost:8081/users/42 ; curl -s localhost:8081/nope
@@ -20,12 +20,10 @@ service = Prometheus::Golden::Service.new("mux-demo", registry)
 
 router = Mux::Router.new
 
-# Block form: returns a proc, pass it with `&`.
-router.get("/users/:id", &service.instrument("/users/:id") do |context|
+router.get("/users/:id") do |context|
   context.response.print "user #{context.request.path_param("id")}\n"
-end)
+end
 
-# Handler form, for routes implemented as `HTTP::Handler` classes.
 class OrdersHandler
   include HTTP::Handler
 
@@ -35,14 +33,10 @@ class OrdersHandler
   end
 end
 
-router.post("/orders", service.instrument("/orders", OrdersHandler.new))
+router.post("/orders", OrdersHandler.new)
 
-# Anything the router did not match reaches the last handler: answer 404 and
-# record it under the bounded route `other`.
-app = HTTP::Server.new([router], &service.instrument("other") do |context|
-  context.response.status_code = 404
-  context.response.print "not found\n"
-end)
+# In front of the router, so it sees every request, including unmatched ones (404).
+app = HTTP::Server.new([Prometheus::Golden::Handler.mux(service), router])
 
 metrics = Prometheus::Server.new(registry, port: 9464, bearer_token: ENV["METRICS_TOKEN"]?)
 spawn { metrics.listen }
